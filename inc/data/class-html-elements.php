@@ -26,19 +26,19 @@ final class HTML_Elements {
 	 * are ignored.
 	 * 
 	 * @param	string		$content Content to search in
-	 * @param	string[]	$tags List of tag names
+	 * @param	string[]	$tag_names List of tag names
 	 * @return	array<int, array{html: string, offset: int, start_tag: string, tag: string}> List of elements
 	 */
-	public static function get( $content, array $tags ) {
-		$tags = \array_filter( \array_map( 'strtolower', $tags ), static function( $tag ) {
-			return (bool) \preg_match( '/^[a-z][a-z0-9-]*$/', $tag );
+	public static function get( $content, array $tag_names ) {
+		$tag_names = \array_filter( \array_map( 'strtolower', $tag_names ), static function( $tag_name ) {
+			return (bool) \preg_match( '/^[a-z][a-z0-9-]*$/', $tag_name );
 		} );
 		
-		if ( empty( $tags ) ) {
+		if ( empty( $tag_names ) ) {
 			return [];
 		}
 		
-		$tag_pattern = '(' . \implode( '|', $tags ) . ')(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>';
+		$tag_pattern = '(' . \implode( '|', $tag_names ) . ')(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>';
 		$pattern = '/<!--.*?(?:-->|\z)|<(script|style|textarea)(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>.*?(?:<\/\1\s*>|\z)|<' . $tag_pattern . '/is';
 		
 		if ( ! \preg_match_all( $pattern, $content, $matches, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE ) ) {
@@ -52,14 +52,14 @@ final class HTML_Elements {
 				continue;
 			}
 			
-			$tag = \strtolower( $match[2][0] );
+			$tag_name = \strtolower( $match[2][0] );
 			$offset = $match[0][1];
-			$end = self::get_element_end( $content, $tag, $offset + \strlen( $match[0][0] ) );
+			$end = self::get_element_end( $content, $tag_name, $offset + \strlen( $match[0][0] ) );
 			$elements[] = [
 				'html' => \substr( $content, $offset, $end - $offset ),
 				'offset' => $offset,
 				'start_tag' => $match[0][0],
-				'tag' => $tag,
+				'tag' => $tag_name,
 			];
 		}
 		
@@ -73,19 +73,19 @@ final class HTML_Elements {
 	 * To read only its attributes, pass its start tag, which is much faster
 	 * for elements with a lot of content.
 	 * 
-	 * @param	string	$html HTML of a single element or its start tag
-	 * @param	string	$tag Tag name of the element
+	 * @param	string	$element_html HTML of a single element or its start tag
+	 * @param	string	$tag_name Tag name of the element
 	 * @return	\DOMElement|null DOM element or null if it could not be parsed
 	 */
-	public static function get_dom_element( $html, $tag ) {
+	public static function get_dom_element( $element_html, $tag_name ) {
 		$use_errors = \libxml_use_internal_errors( true );
 		$dom = new \DOMDocument();
 		$dom->loadHTML(
-			'<html><meta charset="utf-8">' . $html . '</html>',
+			'<html><meta charset="utf-8">' . $element_html . '</html>',
 			\LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD
 		);
 		\libxml_use_internal_errors( $use_errors );
-		$element = $dom->getElementsByTagName( $tag )->item( 0 );
+		$element = $dom->getElementsByTagName( $tag_name )->item( 0 );
 		
 		return $element instanceof \DOMElement ? $element : null;
 	}
@@ -94,25 +94,25 @@ final class HTML_Elements {
 	 * Get the offset right after the end of an element.
 	 * 
 	 * @param	string	$content Content the element is part of
-	 * @param	string	$tag Tag name of the element
-	 * @param	int		$offset Offset right after the element's start tag
+	 * @param	string	$tag_name Tag name of the element
+	 * @param	int		$start_tag_end Offset right after the element's start tag
 	 * @return	int Offset right after the element's end tag
 	 */
-	private static function get_element_end( $content, $tag, $offset ) {
-		$quoted_tag = \preg_quote( $tag, '/' );
+	private static function get_element_end( $content, $tag_name, $start_tag_end ) {
+		$quoted_tag = \preg_quote( $tag_name, '/' );
 		
-		if ( \in_array( $tag, self::VOID_ELEMENTS, true ) ) {
+		if ( \in_array( $tag_name, self::VOID_ELEMENTS, true ) ) {
 			// include a superfluous end tag, e.g. <embed></embed>
-			if ( \preg_match( '/\G\s*<\/' . $quoted_tag . '\s*>/i', $content, $match, 0, $offset ) ) {
-				return $offset + \strlen( $match[0] );
+			if ( \preg_match( '/\G\s*<\/' . $quoted_tag . '\s*>/i', $content, $match, 0, $start_tag_end ) ) {
+				return $start_tag_end + \strlen( $match[0] );
 			}
 			
-			return $offset;
+			return $start_tag_end;
 		}
 		
 		// the content of raw text elements cannot contain any other element
-		if ( \in_array( $tag, self::RAW_TEXT_ELEMENTS, true ) ) {
-			if ( \preg_match( '/<\/' . $quoted_tag . '\s*>/i', $content, $match, \PREG_OFFSET_CAPTURE, $offset ) ) {
+		if ( \in_array( $tag_name, self::RAW_TEXT_ELEMENTS, true ) ) {
+			if ( \preg_match( '/<\/' . $quoted_tag . '\s*>/i', $content, $match, \PREG_OFFSET_CAPTURE, $start_tag_end ) ) {
 				return $match[0][1] + \strlen( $match[0][0] );
 			}
 			
@@ -120,6 +120,7 @@ final class HTML_Elements {
 		}
 		
 		$depth = 1;
+		$offset = $start_tag_end;
 		$pattern = '/<!--.*?(?:-->|\z)|<(\/?)' . $quoted_tag . '(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>/is';
 		
 		while ( \preg_match( $pattern, $content, $match, \PREG_OFFSET_CAPTURE, $offset ) ) {
@@ -150,8 +151,8 @@ final class HTML_Elements {
 	 * @return	string Updated content
 	 */
 	public static function replace( $content, array $replacements ) {
-		\usort( $replacements, static function( $a, $b ) {
-			return $b['offset'] - $a['offset'];
+		\usort( $replacements, static function( $replacement_a, $replacement_b ) {
+			return $replacement_b['offset'] - $replacement_a['offset'];
 		} );
 		
 		// start from the end to keep the offsets of all previous elements valid
