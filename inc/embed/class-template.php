@@ -46,8 +46,8 @@ final class Template {
 	 * Get an overlay template.
 	 * 
 	 * @param	\epiphyt\Embed_Privacy\embed\Provider|string	$provider The embed provider
-	 * @param	string	$output The output before replacing it
-	 * @param	array	$attributes Additional attributes
+	 * @param	string											$output The output before replacing it
+	 * @param	array											$attributes Additional attributes
 	 * @return	string The overlay template
 	 */
 	public static function get( $provider, $output, $attributes = [] ) {
