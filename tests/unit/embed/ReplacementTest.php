@@ -10,6 +10,7 @@ use epiphyt\Embed_Privacy\embed\Replacement;
 use epiphyt\Embed_Privacy\Embed_Privacy;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 use function Brain\faker;
 use function Brain\Monkey\Filters\expectApplied;
@@ -359,6 +360,44 @@ final class ReplacementTest extends MockeryTestCase
         // a disabled provider leaves the embed untouched
         $this->assertStringNotContainsString('embed-privacy-container', $output);
         $this->assertStringContainsString('<iframe', $output);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: bool}>
+     */
+    public static function localUrlProvider(): array
+    {
+        return [
+            'site host' => ['https://www.example.com/video', true],
+            'base domain' => ['https://example.com/video', true],
+            'sub domain' => ['https://media.example.com/video', true],
+            'upper case host' => ['https://WWW.EXAMPLE.COM/video', true],
+            'protocol-relative' => ['//www.example.com/video', true],
+            'site host in query' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&ref=www.example.com', false],
+            'site URL in query' => ['https://www.youtube.com/embed/x?ref=https://www.example.com/', false],
+            'site host in path' => ['https://evil.org/www.example.com/video', false],
+            'site host in user info' => ['https://www.example.com@evil.org/video', false],
+            'site host as sub domain' => ['https://www.example.com.evil.org/video', false],
+            'site host as suffix' => ['https://notexample.com/video', false],
+            'relative' => ['/video', false],
+            'empty' => ['', false],
+        ];
+    }
+
+    #[DataProvider('localUrlProvider')]
+    public function testIsLocalUrlComparesOnlyTheHost(string $url, bool $expected): void
+    {
+        $this->assertSame($expected, Replacement::is_local_url($url));
+    }
+
+    public function testGetReplacesEmbedsWithSiteHostOutsideTheUrlHost(): void
+    {
+        $this->stubYouTubeProvider();
+        $content = '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ?ref=https://www.example.com/"></iframe>';
+
+        $output = (new Replacement($content))->get();
+
+        $this->assertStringContainsString('embed-privacy-container', $output);
     }
 
     public function testGetSkipsSameDomainEmbeds(): void

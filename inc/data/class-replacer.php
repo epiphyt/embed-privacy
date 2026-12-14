@@ -177,7 +177,7 @@ final class Replacer {
 		
 		// check the current host
 		// see: https://github.com/epiphyt/embed-privacy/issues/24
-		if ( \str_contains( $url, \wp_parse_url( \home_url(), \PHP_URL_HOST ) ) ) {
+		if ( Replacement::is_local_url( $url ) ) {
 			return $output;
 		}
 		

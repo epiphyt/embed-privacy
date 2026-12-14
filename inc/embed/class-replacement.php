@@ -159,6 +159,30 @@ final class Replacement {
 	}
 	
 	/**
+	 * Check whether a URL points to the current site or one of its sub domains.
+	 * 
+	 * Only the host of the URL is compared, so the site's host anywhere else
+	 * in the URL, e.g. in a query argument, does not count.
+	 * 
+	 * @since	1.14.1
+	 * 
+	 * @param	string	$url URL to check
+	 * @return	bool Whether the URL points to the current site
+	 */
+	public static function is_local_url( $url ) {
+		$url_host = \wp_parse_url( (string) $url, \PHP_URL_HOST );
+		
+		if ( empty( $url_host ) || ! \is_string( $url_host ) ) {
+			return false;
+		}
+		
+		$url_host = \strtolower( \rtrim( $url_host, '.' ) );
+		$site_host = \strtolower( self::get_host() );
+		
+		return $url_host === $site_host || \str_ends_with( $url_host, '.' . $site_host );
+	}
+	
+	/**
 	 * Replace content with an overlay and print assets.
 	 * 
 	 * @param	string	$content Content to replace embeds in
@@ -225,8 +249,6 @@ final class Replacement {
 			return Template::get( $this->provider, $content, $attributes );
 		}
 		
-		// detect domain if WordPress is installed on a sub domain
-		$host = self::get_host();
 		$replacements = [];
 		$skip_until = 0;
 		
@@ -249,7 +271,7 @@ final class Replacement {
 			}
 			
 			// ignore embeds from the same (sub-)domain
-			if ( \preg_match( '/https?:\/\/(.*\.)?' . \preg_quote( $host, '/' ) . '/', $element->getAttribute( $element_attribute ) ) ) {
+			if ( self::is_local_url( $element->getAttribute( $element_attribute ) ) ) {
 				continue;
 			}
 			
