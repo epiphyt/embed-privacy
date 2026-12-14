@@ -174,7 +174,7 @@ final class Template {
 						$privacy_policy = $provider->get_privacy_policy_url();
 					}
 					
-					echo \wp_kses_post( self::ensure_localized_content( $description, $provider ) ) . \PHP_EOL;
+					echo \wp_kses_post( self::ensure_localized_content( \nl2br( $description ), $provider ) ) . \PHP_EOL;
 					
 					if ( $privacy_policy ) {
 						?>
