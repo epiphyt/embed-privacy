@@ -50,9 +50,11 @@ final class HTML_Elements {
 		}
 		
 		$elements = [];
+		$raw_text_end = 0;
 		
 		foreach ( $matches as $match ) {
-			if ( empty( $match[2][0] ) ) {
+			// the content of raw text elements cannot contain any other element
+			if ( empty( $match[2][0] ) || $match[0][1] < $raw_text_end ) {
 				continue;
 			}
 			
@@ -65,6 +67,10 @@ final class HTML_Elements {
 				'start_tag' => $match[0][0],
 				'tag' => $tag_name,
 			];
+			
+			if ( \in_array( $tag_name, self::RAW_TEXT_ELEMENTS, true ) ) {
+				$raw_text_end = $end;
+			}
 		}
 		
 		return $elements;

@@ -85,9 +85,11 @@ final class HtmlElementsTest extends TestCase
 
     public function testGetTreatsIframeContentAsText(): void
     {
-        $elements = HTML_Elements::get('<iframe><div></iframe><p>a</p>', ['iframe']);
+        $elements = HTML_Elements::get('<iframe><div></iframe><p>a</p><div>b</div>', ['div', 'iframe']);
 
+        $this->assertCount(2, $elements);
         $this->assertSame('<iframe><div></iframe>', $elements[0]['html']);
+        $this->assertSame('<div>b</div>', $elements[1]['html']);
     }
 
     public function testGetExtendsUnclosedElementsToTheEnd(): void
