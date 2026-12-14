@@ -19,7 +19,7 @@ use epiphyt\Embed_Privacy\admin\User_Interface;
 class Admin {
 	/**
 	 * @deprecated	1.10.0
-	 * @var			array Admin to output
+	 * @var		array Admin to output
 	 */
 	public $fields = [];
 	
@@ -84,7 +84,7 @@ class Admin {
 	 * @param	array	$args Additional arguments
 	 * @return	array The updated capabilities
 	 */
-	function disallow_deleting_system_embeds( array $caps, $cap, $user_id, array $args ) {
+	public function disallow_deleting_system_embeds( array $caps, $cap, $user_id, array $args ) {
 		\_doing_it_wrong(
 			__METHOD__,
 			\sprintf(

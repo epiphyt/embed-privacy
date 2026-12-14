@@ -70,7 +70,7 @@ final class Enfold {
 	 * @param	string	$original_content The original content
 	 * @return	string Either the new or original content
 	 */
-	static function maybe_set_original_content( $new_content, $original_content ) {
+	public static function maybe_set_original_content( $new_content, $original_content ) {
 		if ( self::$av_video_depth ) {
 			return $original_content;
 		}
@@ -97,7 +97,7 @@ final class Enfold {
 	 * @param	array	$atts Shortcode attributes
 	 * @return	string Updated shortcode output
 	 */
-	static function set_video_output( $output, array $atts ) {
+	public static function set_video_output( $output, array $atts ) {
 		if ( empty( $atts['src'] ) ) {
 			return $output;
 		}

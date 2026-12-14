@@ -15,7 +15,7 @@ use WP_Post;
  */
 final class Provider {
 	/**
-	 * @var	int|null Background image ID
+	 * @var		int|null Background image ID
 	 */
 	private $background_image_id = null;
 	
