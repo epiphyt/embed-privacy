@@ -186,8 +186,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Security: Script elements in Divi dynamic content are no longer allowed, only the overlays of Embed Privacy itself are kept
 * Security: Validate the IDs, domains and image files of downloaded thumbnails
 * Security: Local ActivityPub posts only keep text formatting and don't load any remote resources anymore
-* Fixed: Local ActivityPub posts with an invalid date or missing data don't cause a fatal error anymore
 * Security: Harden check for embed URL from the current site
+* Fixed: Local ActivityPub posts with an invalid date or missing data don't cause a fatal error anymore
+* Fixed: Bulk editing or restoring a revision of an embed provider removed its settings
 * Fixed: Losing X/Twitter author names with ampersand
 * Fixed: Embeds in BuddyPress activity replies are now replaced
 * Fixed: Embeds in content loaded dynamically into nested elements can now be enabled

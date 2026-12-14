@@ -13,6 +13,10 @@ use WP_Post;
  * @since	1.10.0
  */
 final class Fields {
+	const NONCE_ACTION = 'embed_privacy_save_fields';
+	
+	const NONCE_NAME = 'embed_privacy_fields_nonce';
+	
 	/**
 	 * @var		array List of fields
 	 */
@@ -74,6 +78,8 @@ final class Fields {
 	 */
 	public function get() {
 		global $post;
+		
+		\wp_nonce_field( self::NONCE_ACTION, self::NONCE_NAME, false );
 		
 		foreach ( $this->fields as $field ) {
 			if ( $field['field_type'] !== 'input' || empty( $field['type'] ) || $field['type'] !== 'hidden' ) {
@@ -257,50 +263,13 @@ final class Fields {
 			);
 		}
 		
+		// only the editor form contains the fields, so any other save,
+		// e.g. a bulk edit or restoring a revision, must not touch them
 		if (
-			(
-				// plugin update
-				(
-					! isset( $_GET['activate'] )
-					|| $_GET['activate'] !== 'true'
-				)
-				// manual post update
-				|| (
-					! \get_current_screen()
-					|| empty( \get_current_screen()->action )
-					|| (
-						\get_current_screen()->action !== 'add'
-						&& ! \check_admin_referer( 'update-post_' . $post_id )
-					)
-				)
-			)
-			&& \current_action() !== 'save_post_epi_embed'
+			empty( $_POST[ self::NONCE_NAME ] )
+			|| ! \wp_verify_nonce( \sanitize_key( \wp_unslash( $_POST[ self::NONCE_NAME ] ) ), self::NONCE_ACTION )
+			|| ! \current_user_can( 'edit_post', $post_id )
 		) {
-			return;
-		}
-		
-		// ignore actions to trash the post
-		if (
-			! empty( $_GET['action'] )
-			&& \in_array( \sanitize_text_field( \wp_unslash( $_GET['action'] ) ), [ 'trash', 'untrash' ], true )
-		) {
-			return;
-		}
-		
-		// ignore inline saves
-		if ( ! empty( $_POST['action'] ) && \sanitize_text_field( \wp_unslash( $_POST['action'] ) ) === 'inline-save' ) {
-			return;
-		}
-		
-		// verify capability
-		if (
-			! \defined( 'WP_CLI' ) && ! \current_user_can( 'edit_posts', $post_id )
-			|| \defined( 'WP_CLI' ) && ! \WP_CLI
-		) {
-			\wp_die( new \WP_Error( 403, \esc_html__( 'You are not allowed to edit an embed.', 'embed-privacy' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		}
-		
-		if ( \defined( 'WP_CLI' ) && \WP_CLI ) {
 			return;
 		}
 		
