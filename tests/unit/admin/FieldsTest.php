@@ -180,6 +180,12 @@ final class FieldsTest extends MockeryTestCase
             },
         ]);
         expect('get_post_meta')->andReturn('value');
+        expect('wp_nonce_field')
+            ->once()
+            ->with(Fields::NONCE_ACTION, Fields::NONCE_NAME, false)
+            ->andReturnUsing(static function () {
+                echo '<input type="hidden" name="' . Fields::NONCE_NAME . '">';
+            });
 
         $GLOBALS['post'] = (object) ['ID' => 1];
 
@@ -199,6 +205,7 @@ final class FieldsTest extends MockeryTestCase
 
         $this->assertStringContainsString('class="form-table"', $output);
         $this->assertStringContainsString('name="privacy_policy_url"', $output);
+        $this->assertStringContainsString('name="' . Fields::NONCE_NAME . '"', $output);
 
         unset($GLOBALS['post']);
     }
@@ -213,6 +220,7 @@ final class FieldsTest extends MockeryTestCase
             },
         ]);
         expect('get_post_meta')->andReturn('secret');
+        stubs(['wp_nonce_field' => null]);
 
         $GLOBALS['post'] = (object) ['ID' => 2];
 
@@ -240,6 +248,7 @@ final class FieldsTest extends MockeryTestCase
     public function testGetOutputsAdditionalFieldsFromFilter(): void
     {
         $GLOBALS['post'] = (object) ['ID' => 3];
+        stubs(['wp_nonce_field' => null]);
 
         // the filter returns a string different from the post ID, so it is echoed
         expectApplied('embed_privacy_editor_fields')
@@ -319,107 +328,105 @@ final class FieldsTest extends MockeryTestCase
         Fields::remove_default();
     }
 
-    public function testSaveReturnsEarlyWhenGuardFails(): void
-    {
-        stubs([
-            'current_action' => 'save_post',
-        ]);
-
-        expect('update_post_meta')->never();
-        expect('delete_post_meta')->never();
-
-        $fields = new Fields();
-        $fields->fields = [['name' => 'foo']];
-        $fields->save(1);
-    }
-
     public function testSaveTriggersDeprecationForSecondParameter(): void
     {
         stubEscapeFunctions();
         stubTranslationFunctions();
-        stubs([
-            'current_action' => 'save_post',
-        ]);
-
         expect('_doing_it_wrong')->once();
 
         $fields = new Fields();
         $fields->save(1, (object) ['ID' => 1]);
     }
 
-    public function testSaveReturnsOnTrashAction(): void
+    /**
+     * Stub a valid or invalid nonce of the fields form.
+     *
+     * @param bool $is_valid Whether the nonce is valid
+     */
+    private function stubNonce(bool $is_valid): void
     {
+        $_POST[Fields::NONCE_NAME] = 'nonce';
         stubs([
-            'current_action' => 'save_post_epi_embed',
-            'sanitize_text_field' => static function ($value) {
-                return $value;
-            },
-            'wp_unslash' => static function ($value) {
-                return $value;
-            },
+            'sanitize_key' => static fn ($value) => $value,
+            'wp_unslash' => static fn ($value) => $value,
         ]);
+        expect('wp_verify_nonce')->with('nonce', Fields::NONCE_ACTION)->andReturn($is_valid ? 1 : false);
+    }
 
-        $_GET['action'] = 'trash';
+    /**
+     * Requests that save an embed provider without the fields form.
+     *
+     * @return array<string, array{0: array<string, string>, 1: array<string, mixed>}>
+     */
+    public static function requestsWithoutFieldsForm(): array
+    {
+        return [
+            'bulk edit' => [['action' => 'edit', 'bulk_edit' => 'Update'], []],
+            'restoring a revision' => [['action' => 'restore', 'revision' => '5'], []],
+            'autosave' => [[], ['action' => 'heartbeat', 'data' => ['wp_autosave' => []]]],
+            'inline save' => [[], ['action' => 'inline-save']],
+            'trash' => [['action' => 'trash'], []],
+            'migration' => [[], []],
+        ];
+    }
 
+    /**
+     * @param array<string, string> $get   Query arguments
+     * @param array<string, mixed>  $post  Form data
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('requestsWithoutFieldsForm')]
+    public function testSaveKeepsFieldsWithoutFieldsForm(array $get, array $post): void
+    {
+        $_GET = $get;
+        $_POST = $post;
+
+        expect('current_user_can')->never();
+        expect('wp_die')->never();
         expect('update_post_meta')->never();
         expect('delete_post_meta')->never();
 
         $fields = new Fields();
-        $fields->fields = [['name' => 'foo']];
+        $fields->fields = [['name' => 'regex_default'], ['name' => 'is_system']];
         $fields->save(1);
 
-        unset($_GET['action']);
+        $_GET = [];
+        $_POST = [];
     }
 
-    public function testSaveReturnsOnInlineSave(): void
+    public function testSaveKeepsFieldsWithInvalidNonce(): void
     {
-        stubs([
-            'current_action' => 'save_post_epi_embed',
-            'sanitize_text_field' => static function ($value) {
-                return $value;
-            },
-            'wp_unslash' => static function ($value) {
-                return $value;
-            },
-        ]);
+        $this->stubNonce(false);
 
-        $_POST['action'] = 'inline-save';
-
+        expect('current_user_can')->never();
         expect('update_post_meta')->never();
         expect('delete_post_meta')->never();
 
         $fields = new Fields();
-        $fields->fields = [['name' => 'foo']];
+        $fields->fields = [['name' => 'regex_default']];
         $fields->save(1);
 
-        unset($_POST['action']);
+        $_POST = [];
     }
 
-    public function testSaveDiesWithoutCapability(): void
+    public function testSaveKeepsFieldsWithoutCapability(): void
     {
-        stubEscapeFunctions();
-        stubTranslationFunctions();
-        stubs([
-            'current_action' => 'save_post_epi_embed',
-            'current_user_can' => false,
-        ]);
+        $this->stubNonce(true);
 
-        expect('wp_die')
-            ->once()
-            ->andReturnUsing(static function () {
-                throw new RuntimeException('wp_die called');
-            });
-
-        $this->expectException(RuntimeException::class);
+        expect('current_user_can')->once()->with('edit_post', 1)->andReturn(false);
+        expect('wp_die')->never();
+        expect('update_post_meta')->never();
+        expect('delete_post_meta')->never();
 
         $fields = new Fields();
+        $fields->fields = [['name' => 'regex_default']];
         $fields->save(1);
+
+        $_POST = [];
     }
 
     public function testSaveUpdatesAndDeletesPostMeta(): void
     {
         stubs([
-            'current_action' => 'save_post_epi_embed',
             'current_user_can' => true,
             'sanitize_text_field' => static function ($value) {
                 return $value;
@@ -432,7 +439,8 @@ final class FieldsTest extends MockeryTestCase
         // validate_files() asks for the filesystem before reading $_FILES
         $GLOBALS['wp_filesystem'] = Mockery::mock();
 
-        $_POST = [
+        $this->stubNonce(true);
+        $_POST += [
             'text_field' => 'hello',
             'regex_default' => '/foo\\/bar/',
             'array_field' => ['x' => 'y', 'nested' => ['z']],
@@ -460,7 +468,6 @@ final class FieldsTest extends MockeryTestCase
     public function testSaveProcessesUploadedFiles(): void
     {
         stubs([
-            'current_action' => 'save_post_epi_embed',
             'current_user_can' => true,
             'sanitize_file_name' => static function ($name) {
                 return $name;
@@ -472,6 +479,7 @@ final class FieldsTest extends MockeryTestCase
         $filesystem->shouldReceive('get_contents')->andReturn('binary-data');
         $GLOBALS['wp_filesystem'] = $filesystem;
 
+        $this->stubNonce(true);
         $_FILES = [
             'background_image' => [
                 'name' => 'image.png',
@@ -489,19 +497,20 @@ final class FieldsTest extends MockeryTestCase
         $fields->fields = [];
         $fields->save(9);
 
+        $_POST = [];
         unset($GLOBALS['wp_filesystem']);
     }
 
     public function testSaveSkipsInvalidMimeType(): void
     {
         stubs([
-            'current_action' => 'save_post_epi_embed',
             'current_user_can' => true,
             'wp_check_filetype' => ['ext' => 'pdf', 'type' => 'application/pdf'],
         ]);
 
         $GLOBALS['wp_filesystem'] = Mockery::mock();
 
+        $this->stubNonce(true);
         $_FILES = [
             'background_image' => [
                 'name' => 'document.pdf',
@@ -517,6 +526,7 @@ final class FieldsTest extends MockeryTestCase
         $fields->fields = [];
         $fields->save(9);
 
+        $_POST = [];
         unset($GLOBALS['wp_filesystem']);
     }
 

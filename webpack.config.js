@@ -48,6 +48,10 @@ module.exports = [
 		output: {
 			path: path.resolve( process.cwd(), 'assets/style' ),
 		},
+		// Sass already creates the final output style
+		optimization: {
+			minimize: false,
+		},
 		module: {
 			rules: [
 				{
@@ -66,8 +70,7 @@ module.exports = [
 							options: {
 								sourceMap: ! isProduction,
 								sassOptions: {
-									minimize: true,
-									outputStyle: 'compressed',
+									style: 'compressed',
 								}
 							}
 						},
@@ -88,6 +91,10 @@ module.exports = [
 		output: {
 			path: path.resolve( process.cwd(), 'assets/style' ),
 		},
+		// Sass already creates the final output style
+		optimization: {
+			minimize: false,
+		},
 		module: {
 			rules: [
 				{
@@ -106,8 +113,7 @@ module.exports = [
 							options: {
 								sourceMap: ! isProduction,
 								sassOptions: {
-									minimize: false,
-									outputStyle: 'expanded',
+									style: 'expanded',
 								}
 							}
 						},

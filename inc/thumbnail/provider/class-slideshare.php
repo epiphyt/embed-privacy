@@ -1,7 +1,6 @@
 <?php
 namespace epiphyt\Embed_Privacy\thumbnail\provider;
 
-use epiphyt\Embed_Privacy\Embed_Privacy;
 use epiphyt\Embed_Privacy\thumbnail\Thumbnail;
 
 /**
@@ -28,7 +27,7 @@ final class SlideShare extends Thumbnail_Provider implements Thumbnail_Provider_
 	 * {@inheritDoc}
 	 */
 	public static function get( $data, $url ) {
-		if ( ! self::is_provider_embed( $url ) ) {
+		if ( ! self::is_provider_embed( $url ) || empty( $data->html ) || empty( $data->thumbnail_url ) ) {
 			return;
 		}
 		
@@ -88,23 +87,15 @@ final class SlideShare extends Thumbnail_Provider implements Thumbnail_Provider_
 	public static function save( $id, $url, $thumbnail_url = '' ) {
 		$post = \get_post();
 		
-		if ( ! $post ) {
+		if ( ! $post || ! self::is_valid_id( $id ) ) {
 			return;
 		}
 		
 		$filename = self::$name . '-' . $id . '.jpg';
 		$thumbnail_path = Thumbnail::get_directory()['base_dir'] . '/' . $filename;
 		
-		if ( ! \file_exists( $thumbnail_path ) ) {
-			require_once \ABSPATH . 'wp-admin/includes/file.php';
-			
-			$file = \download_url( $thumbnail_url );
-			
-			if ( \is_wp_error( $file ) ) {
-				return;
-			}
-			
-			Embed_Privacy::get_wp_filesystem()->move( $file, $thumbnail_path );
+		if ( ! \file_exists( $thumbnail_path ) && ! self::download_image( $thumbnail_url, $thumbnail_path ) ) {
+			return;
 		}
 		
 		\update_post_meta( $post->ID, Thumbnail::METADATA_PREFIX . '_' . self::$name . '_' . $id, $filename );

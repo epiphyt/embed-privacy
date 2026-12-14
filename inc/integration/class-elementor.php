@@ -1,10 +1,8 @@
 <?php
 namespace epiphyt\Embed_Privacy\integration;
 
-use DOMDocument;
-use DOMElement;
-use DOMNode;
 use Elementor\Plugin;
+use epiphyt\Embed_Privacy\data\HTML_Elements;
 use epiphyt\Embed_Privacy\data\Providers;
 use epiphyt\Embed_Privacy\embed\Template;
 use epiphyt\Embed_Privacy\Embed_Privacy;
@@ -47,18 +45,25 @@ final class Elementor {
 	private static function get_youtube_overlay( $content ) {
 		$provider = Providers::get_instance()->get_by_name( 'youtube' );
 		$replacements = [];
+		$skip_until = 0;
 		
-		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-		$use_errors = \libxml_use_internal_errors( true );
-		$dom = new DOMDocument();
-		$dom->loadHTML(
-			'<html><meta charset="utf-8">' . $content . '</html>',
-			\LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD
-		);
-		$template_dom = new DOMDocument();
-		
-		/** @var	\DOMElement $element */
-		foreach ( $dom->getElementsByTagName( 'div' ) as $element ) {
+		foreach ( HTML_Elements::get( $content, [ 'div' ] ) as $item ) {
+			if (
+				$item['offset'] < $skip_until
+				|| (
+					! \str_contains( $item['start_tag'], 'youtube_url' )
+					&& ! \str_contains( $item['start_tag'], 'e-youtube' )
+				)
+			) {
+				continue;
+			}
+			
+			$element = HTML_Elements::get_dom_element( $item['start_tag'], 'div' );
+			
+			if ( ! $element instanceof \DOMElement ) {
+				continue;
+			}
+			
 			$data_settings = $element->getAttribute( 'data-settings' );
 			
 			if (
@@ -78,55 +83,23 @@ final class Elementor {
 				$args['embed_url'] = $settings->source;
 			}
 			
-			// get overlay template as DOM element
-			$template_dom->loadHTML(
-				'<html><meta charset="utf-8">' . Template::get( $provider, $dom->saveHTML( $element ), $args ) . '</html>',
-				\LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD
-			);
-			$overlay = null;
+			$overlay = Template::get( $provider, $item['html'], $args );
 			
-			/** @var	\DOMElement $div */
-			foreach ( $template_dom->getElementsByTagName( 'div' ) as $div ) {
-				if ( \stripos( $div->getAttribute( 'class' ), 'embed-privacy-container' ) !== false ) {
-					$overlay = $div;
-					break;
-				}
-			}
-			
-			// store the elements to replace (see regressive loop down below)
-			if ( $overlay instanceof DOMNode || $overlay instanceof DOMElement ) {
+			if ( \str_contains( $overlay, 'embed-privacy-container' ) ) {
 				$replacements[] = [
-					'element' => $element,
-					'replace' => $dom->importNode( $overlay, true ),
+					'html' => $item['html'],
+					'offset' => $item['offset'],
+					'replace' => $overlay,
 				];
+				$skip_until = $item['offset'] + \strlen( $item['html'] );
 			}
 		}
 		
 		if ( ! empty( $replacements ) ) {
 			Embed_Privacy::get_instance()->did_replacements = \array_merge( Embed_Privacy::get_instance()->did_replacements, $replacements );
 			Embed_Privacy::get_instance()->has_embed = true;
-			$elements = $dom->getElementsByTagName( 'div' );
-			$i = $elements->length - 1;
-			
-			// use regressive loop for replaceChild()
-			// see: https://www.php.net/manual/en/domnode.replacechild.php#50500
-			while ( $i > -1 ) {
-				$element = $elements->item( $i );
-				
-				foreach ( $replacements as $replacement ) {
-					if ( $replacement['element'] === $element ) {
-						$element->parentNode->replaceChild( $replacement['replace'], $replacement['element'] );
-					}
-				}
-				
-				--$i;
-			}
-			
-			$content = \str_replace( [ '<html><meta charset="utf-8">', '</html>' ], '', $dom->saveHTML( $dom->documentElement ) );
+			$content = HTML_Elements::replace( $content, $replacements );
 		}
-		
-		\libxml_use_internal_errors( $use_errors );
-		// phpcs:enable
 		
 		return $content;
 	}

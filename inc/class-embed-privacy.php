@@ -132,7 +132,7 @@ class Embed_Privacy {
 	
 	/**
 	 * @deprecated	1.10.0
-	 * @var			array Style properties
+	 * @var		array Style properties
 	 */
 	public $style = [
 		'container' => [],
@@ -151,7 +151,7 @@ class Embed_Privacy {
 	
 	/**
 	 * @deprecated	1.2.0
-	 * @var			array The supported media providers
+	 * @var		array The supported media providers
 	 */
 	public $embed_providers = [ // phpcs:ignore SlevomatCodingStandard.Arrays.AlphabeticallySortedByKeys.IncorrectKeyOrder
 		'.amazon.' => 'Amazon Kindle',

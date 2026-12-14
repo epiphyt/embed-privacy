@@ -1,7 +1,6 @@
 <?php
 namespace epiphyt\Embed_Privacy\thumbnail\provider;
 
-use epiphyt\Embed_Privacy\Embed_Privacy;
 use epiphyt\Embed_Privacy\thumbnail\Thumbnail;
 
 /**
@@ -28,7 +27,7 @@ final class Vimeo extends Thumbnail_Provider implements Thumbnail_Provider_Inter
 	 * {@inheritDoc}
 	 */
 	public static function get( $data, $url ) {
-		if ( ! self::is_provider_embed( $url ) ) {
+		if ( ! self::is_provider_embed( $url ) || empty( $data->thumbnail_url ) ) {
 			return;
 		}
 		
@@ -76,22 +75,14 @@ final class Vimeo extends Thumbnail_Provider implements Thumbnail_Provider_Inter
 	public static function save( $id, $url, $thumbnail_url = '' ) {
 		$post = \get_post();
 		
-		if ( ! $post ) {
+		if ( ! $post || ! self::is_valid_id( $id ) ) {
 			return;
 		}
 		
 		$thumbnail_path = Thumbnail::get_directory()['base_dir'] . '/' . self::$name . '-' . $id . '.jpg';
 		
-		if ( ! \file_exists( $thumbnail_path ) ) {
-			require_once \ABSPATH . 'wp-admin/includes/file.php';
-			
-			$file = \download_url( $thumbnail_url );
-			
-			if ( \is_wp_error( $file ) ) {
-				return;
-			}
-			
-			Embed_Privacy::get_wp_filesystem()->move( $file, $thumbnail_path );
+		if ( ! \file_exists( $thumbnail_path ) && ! self::download_image( $thumbnail_url, $thumbnail_path ) ) {
+			return;
 		}
 		
 		\update_post_meta(

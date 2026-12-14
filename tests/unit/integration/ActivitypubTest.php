@@ -180,7 +180,7 @@ final class ActivitypubTest extends MockeryTestCase
             },
             'get_transient' => $cache,
             'wp_timezone' => new \DateTimeZone('UTC'),
-            'wp_kses_post' => static function ($string) {
+            'wp_kses' => static function ($string) {
                 return $string;
             },
         ]);
@@ -216,7 +216,7 @@ final class ActivitypubTest extends MockeryTestCase
             },
             'get_transient' => $cache,
             'wp_timezone' => new \DateTimeZone('UTC'),
-            'wp_kses_post' => static function ($string) {
+            'wp_kses' => static function ($string) {
                 return $string;
             },
         ]);
@@ -224,6 +224,129 @@ final class ActivitypubTest extends MockeryTestCase
         $result = Activitypub::maybe_set_local_toot('custom', 'content', null, 'https://example.com/2024/01/01/post');
 
         $this->assertStringContainsString('@bar@example.com', $result);
+    }
+
+    public function testIsValidEmbedAcceptsSingleContextUrl(): void
+    {
+        $content = (object) [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'type' => 'Note',
+        ];
+
+        $this->assertTrue(Activitypub::is_valid_embed($content));
+    }
+
+    public function testIsValidEmbedRejectsMalformedObject(): void
+    {
+        $this->assertFalse(Activitypub::is_valid_embed((object) [
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+        ]));
+        $this->assertFalse(Activitypub::is_valid_embed((object) [
+            '@context' => (object) ['foo' => 'bar'],
+            'type' => 'Note',
+        ]));
+        $this->assertFalse(Activitypub::is_valid_embed((object) [
+            'type' => 'Note',
+        ]));
+    }
+
+    /**
+     * Stub the functions to build a local toot.
+     *
+     * @param object $cache Cached ActivityPub object
+     */
+    private function stubLocalToot(object $cache): void
+    {
+        stubs([
+            'get_option' => static function ($name) {
+                if ($name === 'date_format') {
+                    return 'Y-m-d';
+                }
+
+                if ($name === 'time_format') {
+                    return 'H:i';
+                }
+
+                return true;
+            },
+            'get_transient' => $cache,
+            'wp_timezone' => new \DateTimeZone('UTC'),
+        ]);
+    }
+
+    public function testMaybeSetLocalTootRestrictsContentToTextFormatting(): void
+    {
+        $this->stubLocalToot((object) [
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+            'type' => 'Note',
+            'published' => '2024-01-01T12:00:00Z',
+            'content' => '<p>Hello</p><img src="https://tracker.example/pixel.gif">',
+            'attributedTo' => 'https://mastodon.social/users/foo',
+            'url' => 'https://mastodon.social/@foo/123',
+        ]);
+        expect('wp_kses_post')->never();
+        expect('wp_kses')
+            ->once()
+            ->with(
+                '<p>Hello</p><img src="https://tracker.example/pixel.gif">',
+                \Mockery::on(static function ($allowed_html): bool {
+                    // no element that loads a remote resource, no style attribute
+                    foreach (['audio', 'iframe', 'img', 'picture', 'source', 'video'] as $element) {
+                        if (isset($allowed_html[$element])) {
+                            return false;
+                        }
+                    }
+
+                    foreach ($allowed_html as $attributes) {
+                        if (isset($attributes['style'])) {
+                            return false;
+                        }
+                    }
+
+                    return isset($allowed_html['a']['href'], $allowed_html['p']);
+                })
+            )
+            ->andReturn('<p>Hello</p>');
+
+        $result = Activitypub::maybe_set_local_toot('custom', 'content', null, 'https://mastodon.social/@foo/123');
+
+        $this->assertStringContainsString('<p>Hello</p>', $result);
+    }
+
+    public function testMaybeSetLocalTootIgnoresInvalidPublishedDate(): void
+    {
+        $this->stubLocalToot((object) [
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+            'type' => 'Note',
+            'published' => 'not a date',
+            'content' => '<p>Hello</p>',
+            'attributedTo' => 'https://mastodon.social/users/foo',
+            'url' => 'https://mastodon.social/@foo/123',
+        ]);
+        when('wp_kses')->returnArg();
+
+        $result = Activitypub::maybe_set_local_toot('custom', 'content', null, 'https://mastodon.social/@foo/123');
+
+        $this->assertStringContainsString('<a href="https://mastodon.social/@foo/123"></a>', $result);
+    }
+
+    public function testMaybeSetLocalTootHandlesMissingAndMalformedFields(): void
+    {
+        $this->stubLocalToot((object) [
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+            'type' => 'Tombstone',
+            'attributedTo' => ['https://mastodon.social/users/foo'],
+            'published' => ['2024-01-01T12:00:00Z'],
+            'url' => (object) ['href' => 'https://mastodon.social/@foo/123'],
+        ]);
+        when('wp_kses')->returnArg();
+
+        $result = Activitypub::maybe_set_local_toot('custom', 'content', null, 'https://mastodon.social/@foo/123');
+
+        // non-string values are ignored instead of being converted
+        $this->assertStringContainsString('embed-privacy__toot', $result);
+        $this->assertStringNotContainsString('Array', $result);
+        $this->assertStringNotContainsString('mastodon.social', $result);
     }
 
     public function testSetIgnoredRequestKeepsTruthyValue(): void

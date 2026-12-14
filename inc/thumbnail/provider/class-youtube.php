@@ -1,7 +1,6 @@
 <?php
 namespace epiphyt\Embed_Privacy\thumbnail\provider;
 
-use epiphyt\Embed_Privacy\Embed_Privacy;
 use epiphyt\Embed_Privacy\thumbnail\Thumbnail;
 
 /**
@@ -29,7 +28,7 @@ final class YouTube extends Thumbnail_Provider implements Thumbnail_Provider_Int
 	 * {@inheritDoc}
 	 */
 	public static function get( $data, $url ) {
-		if ( ! self::is_provider_embed( $url ) ) {
+		if ( ! self::is_provider_embed( $url ) || empty( $data->thumbnail_url ) ) {
 			return;
 		}
 		
@@ -87,11 +86,9 @@ final class YouTube extends Thumbnail_Provider implements Thumbnail_Provider_Int
 	public static function save( $id, $url, $thumbnail_url = '' ) {
 		$post = \get_post();
 		
-		if ( ! $post ) {
+		if ( ! $post || ! self::is_valid_id( $id ) ) {
 			return;
 		}
-		
-		require_once \ABSPATH . 'wp-admin/includes/file.php';
 		
 		$directory = Thumbnail::get_directory();
 		// list of images we try to retrieve
@@ -101,19 +98,16 @@ final class YouTube extends Thumbnail_Provider implements Thumbnail_Provider_Int
 			'hqdefault',
 			'0',
 		];
-		$thumbnail_url = 'https://img.youtube.com/vi/%1$s/%2$s.jpg';
+		$image_url_format = 'https://img.youtube.com/vi/%1$s/%2$s.jpg';
 		
 		foreach ( $images as $image ) {
 			$thumbnail_path = $directory['base_dir'] . '/' . self::$name . '-' . $id . '-' . $image . '.jpg';
 			
-			if ( ! \file_exists( $thumbnail_path ) ) {
-				$file = \download_url( \sprintf( $thumbnail_url, $id, $image ) );
-				
-				if ( \is_wp_error( $file ) ) {
-					continue;
-				}
-				
-				Embed_Privacy::get_wp_filesystem()->move( $file, $thumbnail_path );
+			if (
+				! \file_exists( $thumbnail_path )
+				&& ! self::download_image( \sprintf( $image_url_format, $id, $image ), $thumbnail_path )
+			) {
+				continue;
 			}
 			
 			\update_post_meta(

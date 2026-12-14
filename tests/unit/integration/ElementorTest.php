@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Unit\integration;
 
+use epiphyt\Embed_Privacy\data\Providers;
+use epiphyt\Embed_Privacy\Embed_Privacy;
 use epiphyt\Embed_Privacy\integration\Elementor;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Tests\Unit\helper\ManagesAssetFiles;
 
+use function Brain\faker;
 use function Brain\Monkey\Actions\has as hasAction;
 use function Brain\Monkey\Filters\has as hasFilter;
 use function Brain\Monkey\Functions\expect;
+use function Brain\Monkey\Functions\stubEscapeFunctions;
 use function Brain\Monkey\Functions\stubs;
 use function Brain\Monkey\Functions\stubTranslationFunctions;
 use function Brain\Monkey\setUp;
@@ -164,6 +168,100 @@ final class ElementorTest extends MockeryTestCase
         $content = '<div>https://www.youtube.com/watch?v=abc</div>';
 
         $this->assertSame($content, Elementor::replace_youtube($content));
+    }
+
+    /**
+     * Stub everything needed to render a YouTube overlay template.
+     */
+    private function stubYouTubeOverlay(): void
+    {
+        Embed_Privacy::$instance = null;
+        Providers::$instance = null;
+
+        stubEscapeFunctions();
+        stubs([
+            '_doing_it_wrong' => null,
+            'get_current_blog_id' => 1,
+            'get_locale' => 'en_US',
+            'get_option' => false,
+            'get_post' => null,
+            'get_post_thumbnail_id' => 0,
+            'get_the_ID' => 0,
+            'get_transient' => false,
+            'home_url' => 'https://www.example.com',
+            'is_admin' => false,
+            'sanitize_title' => static function ($title) {
+                return \strtolower(\trim(\preg_replace('/[^a-z0-9]+/i', '-', (string) $title), '-'));
+            },
+            'set_transient' => true,
+            'update_meta_cache' => null,
+            'wp_generate_uuid4' => '00000000-0000-0000-0000-000000000000',
+            'wp_json_encode' => static function ($data) {
+                return \json_encode($data);
+            },
+            'wp_kses' => static function ($string) {
+                return $string;
+            },
+            'wp_kses_post' => static function ($string) {
+                return $string;
+            },
+            'wp_parse_args' => static function ($value, $default) {
+                return \array_merge($default, (array) $value);
+            },
+            'wp_parse_url' => static function ($url, $component = -1) {
+                return \parse_url((string) $url, $component);
+            },
+            'get_post_meta' => static function ($id, $key) {
+                switch ($key) {
+                    case 'is_system':
+                        return 'yes';
+                    case 'regex_default':
+                        return '/(https?:)?\/\/(www\.)?(youtube\.com|youtu\.be)/';
+                    case 'content_item_name':
+                        return 'video';
+                }
+
+                return '';
+            },
+        ]);
+
+        $provider = faker()->wp()->post([
+            'ID' => 1,
+            'post_content' => 'Watch our video.',
+            'post_name' => 'youtube',
+            'post_status' => 'publish',
+            'post_title' => 'YouTube',
+            'post_type' => 'epi_embed',
+        ]);
+        expect('get_posts')->andReturn([$provider]);
+    }
+
+    public function testYoutubeOverlayReplacesOnlyTheVideoElement(): void
+    {
+        $this->stubYouTubeOverlay();
+        $before = '<div class="elementor-section"><p><img src="https://a.invalid/x&quot;onerror=alert(1)//" alt="pic"> %3Cb%3E</p>';
+        $video = '<div class="elementor-widget-video" data-settings="{&quot;youtube_url&quot;:&quot;https:\/\/www.youtube.com\/watch?v=dQw4w9WgXcQ&quot;}">'
+            . '<div class="elementor-wrapper"><div class="elementor-video"></div></div>'
+            . '</div>';
+        $after = '<p>after</p></div>';
+
+        $method = new \ReflectionMethod(Elementor::class, 'get_youtube_overlay');
+        $output = $method->invoke(null, $before . $video . $after);
+
+        $this->assertStringStartsWith($before, $output);
+        $this->assertStringEndsWith($after, $output);
+        $this->assertSame(1, \substr_count($output, 'embed-privacy-container'));
+        $this->assertStringNotContainsString('<div class="elementor-wrapper">', $output);
+    }
+
+    public function testYoutubeOverlayLeavesContentWithoutVideoUntouched(): void
+    {
+        $this->stubYouTubeOverlay();
+        $content = '<div class="elementor-section"><div data-settings="{&quot;other&quot;:1}">e-youtube</div></div>';
+
+        $method = new \ReflectionMethod(Elementor::class, 'get_youtube_overlay');
+
+        $this->assertSame($content, $method->invoke(null, $content));
     }
 
     protected function tearDown(): void

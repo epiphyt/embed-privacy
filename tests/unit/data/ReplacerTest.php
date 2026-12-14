@@ -169,6 +169,27 @@ final class ReplacerTest extends MockeryTestCase
         $this->assertSame(1, \substr_count($twice, 'embed-privacy-container'));
     }
 
+    public function testReplaceOembedReplacesEmbedsWithSiteHostOutsideTheUrlHost(): void
+    {
+        $this->stubYouTubeProvider();
+        stubs(['wp_embed_defaults' => ['height' => 750, 'width' => 500]]);
+        Embed_Privacy::get_instance()->use_cache = true;
+        $html = '<iframe width="560" height="315" src="https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed"></iframe>';
+
+        $output = Replacer::replace_oembed($html, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&ref=www.example.com', []);
+
+        $this->assertStringContainsString('embed-privacy-container', $output);
+    }
+
+    public function testReplaceOembedLeavesLocalEmbedsUntouched(): void
+    {
+        $this->stubYouTubeProvider();
+        Embed_Privacy::get_instance()->use_cache = true;
+        $html = '<blockquote class="wp-embedded-content"><a href="https://www.example.com/hello-world/">Hello world</a></blockquote>';
+
+        $this->assertSame($html, Replacer::replace_oembed($html, 'https://www.example.com/hello-world/', []));
+    }
+
     public function testContentWithoutEmbedIsUnchanged(): void
     {
         $this->stubYouTubeProvider();

@@ -114,6 +114,78 @@ final class XTest extends MockeryTestCase
         $this->assertStringContainsString('Hello world', $result);
     }
 
+    public function testGetLocalTweetKeepsEntitiesInAuthorName(): void
+    {
+        stubs([
+            'get_option' => 'Y-m-d',
+            'wp_date' => 'FORMATTED-DATE',
+        ]);
+        $embed = \str_replace(
+            'Author Name (@author)',
+            'Tom &amp; Jerry &amp;lt;3 &lt;b&gt; (@author)',
+            $this->tweetEmbed('twitter.com')
+        );
+
+        $result = X::get_local_tweet($embed);
+
+        $this->assertStringContainsString(
+            '<span class="embed-privacy-author-meta">&mdash; Tom &amp; Jerry &amp;lt;3 &lt;b&gt; (@author) </span>',
+            $result
+        );
+    }
+
+    public function testGetLocalTweetBuildsExpectedMarkup(): void
+    {
+        stubs([
+            'get_option' => 'Y-m-d',
+            'wp_date' => 'FORMATTED-DATE',
+        ]);
+
+        $this->assertSame(
+            '<div class="embed-privacy-local-tweet">'
+            . '<blockquote class="twitter-tweet">'
+            . '<p lang="en" dir="ltr">Hello world</p>'
+            . '<cite class="embed-privacy-tweet-meta">'
+            . '<span class="embed-privacy-author-meta">&mdash; Author Name (@author) </span>'
+            . '<a href="https://twitter.com/author/status/123456789">FORMATTED-DATE</a>'
+            . '</cite>'
+            . '</blockquote>' . "\n"
+            . '</div>',
+            X::get_local_tweet($this->tweetEmbed('twitter.com'))
+        );
+    }
+
+    public function testGetLocalTweetKeepsTweetTextByteIdentical(): void
+    {
+        stubs([
+            'get_option' => 'Y-m-d',
+            'wp_date' => 'FORMATTED-DATE',
+        ]);
+        $text = '<p lang="en" dir="ltr">Tweet <abbr title="&lt;!--&gt;--&gt;">a</abbr> &quot;quoted&quot; %22 '
+            . '<a href="https://t.co/abc?x=1&amp;y=%7B">pic.twitter.com/abc</a><br/>über</p>';
+        $embed = \str_replace('<p lang="en" dir="ltr">Hello world</p>', $text, $this->tweetEmbed('twitter.com'));
+
+        $result = X::get_local_tweet($embed);
+
+        $this->assertStringContainsString('<blockquote class="twitter-tweet">' . $text . '<cite', $result);
+    }
+
+    public function testGetLocalTweetKeepsStatusLinkInPlaceWithoutAuthor(): void
+    {
+        stubs([
+            'get_option' => 'Y-m-d',
+            'wp_date' => 'FORMATTED-DATE',
+        ]);
+        $embed = '<blockquote class="twitter-tweet"><p>Hello world</p>'
+            . '<a href="https://x.com/author/status/1">January 1, 2024</a></blockquote>';
+
+        $this->assertSame(
+            '<div class="embed-privacy-local-tweet"><blockquote class="twitter-tweet"><p>Hello world</p>'
+            . '<a href="https://x.com/author/status/1">FORMATTED-DATE</a></blockquote></div>',
+            X::get_local_tweet($embed)
+        );
+    }
+
     public function testGetLocalTweetReformatsStatusLinkDate(): void
     {
         stubs([
@@ -126,6 +198,18 @@ final class XTest extends MockeryTestCase
         // the status link's visible date is replaced by the localized date
         $this->assertStringContainsString('FORMATTED-DATE', $result);
         $this->assertStringNotContainsString('January 1, 2024', $result);
+    }
+
+    public function testGetLocalTweetKeepsSpecialCharactersInLocalizedDate(): void
+    {
+        stubs([
+            'get_option' => 'j. F Y',
+            'wp_date' => '1. Jan & Feb <b> &amp;',
+        ]);
+
+        $result = X::get_local_tweet($this->tweetEmbed('twitter.com'));
+
+        $this->assertStringContainsString('>1. Jan &amp; Feb &lt;b&gt; &amp;amp;</a>', $result);
     }
 
     public function testGetLocalTweetHandlesXComStatusLink(): void

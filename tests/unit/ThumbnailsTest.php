@@ -45,6 +45,7 @@ final class ThumbnailsTest extends MockeryTestCase
     {
         parent::setUp();
         setUp();
+        \Brain\Monkey\Functions\when('wp_parse_url')->alias('parse_url');
 
         // reset singletons so instances don't leak between tests
         $instance = new ReflectionProperty(Thumbnails::class, 'instance');

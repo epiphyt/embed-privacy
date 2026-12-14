@@ -1,9 +1,7 @@
 <?php
 namespace epiphyt\Embed_Privacy\embed;
 
-use DOMDocument;
-use DOMElement;
-use DOMNode;
+use epiphyt\Embed_Privacy\data\HTML_Elements;
 use epiphyt\Embed_Privacy\data\Providers;
 use epiphyt\Embed_Privacy\Embed_Privacy;
 
@@ -100,40 +98,6 @@ final class Replacement {
 	}
 	
 	/**
-	 * Get a list of characters to replace to prevent problems with DOMDocument.
-	 * 
-	 * @return	array List of character replacements
-	 */
-	private static function get_character_replacements() {
-		static $replacements = null;
-		
-		// the replacements are a constant configuration per request
-		if ( $replacements !== null ) {
-			return $replacements;
-		}
-		
-		$replacements = [
-			'%' => '@@epi_percentage',
-			' ' => ' data-epi-spacing ',
-			'[' => '@@epi_square_bracket_start',
-			']' => '@@epi_square_bracket_end',
-			'{' => '@@epi_curly_bracket_start',
-			'}' => '@@epi_curly_bracket_end',
-		];
-		
-		/**
-		 * Filter character replacements.
-		 * 
-		 * @since	1.10.0
-		 * 
-		 * @param	array	$replacements Current replacements
-		 */
-		$replacements = (array) \apply_filters( 'embed_privacy_overlay_character_replacements', $replacements );
-		
-		return $replacements;
-	}
-	
-	/**
 	 * Get the (base) host of the current site.
 	 * If WordPress is installed on a sub domain, the base domain is returned.
 	 * 
@@ -192,6 +156,30 @@ final class Replacement {
 	 */
 	public function get_providers() {
 		return $this->providers;
+	}
+	
+	/**
+	 * Check whether a URL points to the current site or one of its sub domains.
+	 * 
+	 * Only the host of the URL is compared, so the site's host anywhere else
+	 * in the URL, e.g. in a query argument, does not count.
+	 * 
+	 * @since	1.14.1
+	 * 
+	 * @param	string	$url URL to check
+	 * @return	bool Whether the URL points to the current site
+	 */
+	public static function is_local_url( $url ) {
+		$url_host = \wp_parse_url( (string) $url, \PHP_URL_HOST );
+		
+		if ( empty( $url_host ) || ! \is_string( $url_host ) ) {
+			return false;
+		}
+		
+		$url_host = \strtolower( \rtrim( $url_host, '.' ) );
+		$site_host = \strtolower( self::get_host() );
+		
+		return $url_host === $site_host || \str_ends_with( $url_host, '.' . $site_host );
 	}
 	
 	/**
@@ -261,153 +249,112 @@ final class Replacement {
 			return Template::get( $this->provider, $content, $attributes );
 		}
 		
-		$use_errors = \libxml_use_internal_errors( true );
-		$dom = new DOMDocument();
-		$character_replacements = self::get_character_replacements();
-		$dom->loadHTML(
-			'<html><meta charset="utf-8">' . \str_replace(
-				\array_keys( $character_replacements ),
-				\array_values( $character_replacements ),
-				$content
-			) . '</html>',
-			\LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD
-		);
-		$template_dom = new DOMDocument();
-		// detect domain if WordPress is installed on a sub domain
-		$host = self::get_host();
+		$replacements = [];
+		$skip_until = 0;
 		
-		foreach ( $attributes['elements'] as $tag ) {
-			$replacements = [];
-			
-			if ( $tag === 'object' ) {
-				$attributes['element_attribute'] = 'data';
+		foreach ( HTML_Elements::get( $content, $attributes['elements'] ) as $item ) {
+			// elements inside an already replaced element are part of its overlay
+			if ( $item['offset'] < $skip_until ) {
+				continue;
 			}
 			
-			/** @var	\DOMElement $element */
-			foreach ( $dom->getElementsByTagName( $tag ) as $element ) {
-				if ( ! Embed_Privacy::get_instance()->run_checks( $attributes['additional_checks'], $element ) ) {
+			$element = HTML_Elements::get_dom_element( $item['start_tag'], $item['tag'] );
+			
+			if ( ! $element instanceof \DOMElement ) {
+				continue;
+			}
+			
+			$element_attribute = $item['tag'] === 'object' ? 'data' : $attributes['element_attribute'];
+			
+			if ( ! Embed_Privacy::get_instance()->run_checks( $attributes['additional_checks'], $element ) ) {
+				continue;
+			}
+			
+			// ignore embeds from the same (sub-)domain
+			if ( self::is_local_url( $element->getAttribute( $element_attribute ) ) ) {
+				continue;
+			}
+			
+			if ( $this->provider->is_unknown() ) {
+				$embedded_host = \wp_parse_url( $element->getAttribute( $element_attribute ), \PHP_URL_HOST );
+				
+				// embeds with relative paths have no host
+				// and they are local by definition, so do nothing
+				// see https://github.com/epiphyt/embed-privacy/issues/27
+				if ( empty( $embedded_host ) ) {
 					continue;
 				}
 				
-				// ignore embeds from the same (sub-)domain
-				if ( \preg_match( '/https?:\/\/(.*\.)?' . \preg_quote( $host, '/' ) . '/', $element->getAttribute( $attributes['element_attribute'] ) ) ) {
-					continue;
-				}
+				$this->provider->set_title( $embedded_host );
+				$this->provider->set_name( \sanitize_title( $embedded_host ) );
 				
-				if ( $this->provider->is_unknown() ) {
-					$embedded_host = \wp_parse_url( $element->getAttribute( $attributes['element_attribute'] ), \PHP_URL_HOST );
-					
-					// embeds with relative paths have no host
-					// and they are local by definition, so do nothing
-					// see https://github.com/epiphyt/embed-privacy/issues/27
-					if ( empty( $embedded_host ) ) {
-						\libxml_use_internal_errors( $use_errors );
-						
-						return self::transform_replaced_characters( $content, $character_replacements );
-					}
-					
-					$this->provider->set_title( $embedded_host );
-					$this->provider->set_name( \sanitize_title( $embedded_host ) );
-					
-					// check URL for available provider
-					foreach ( Providers::get_instance()->get_list() as $provider ) {
-						if (
-							$provider->is_matching( $element->getAttribute( $attributes['element_attribute'] ) )
-							&& empty( $replacements )
-						) {
-							continue 2;
-						}
-					}
-				}
-				else {
+				// check URL for available provider
+				foreach ( Providers::get_instance()->get_list() as $provider ) {
 					if (
-						empty( $attributes['regex'] )
-						|| ! \preg_match_all( $this->provider->get_pattern(), $element->getAttribute( $attributes['element_attribute'] ), $matches )
+						$provider->is_matching( $element->getAttribute( $element_attribute ) )
+						&& empty( $replacements )
 					) {
-						continue;
+						continue 2;
 					}
-					
-					foreach ( $matches[0] as $matched_content ) {
-						/**
-						 * Filter whether the replacement should take place for given matches.
-						 * 
-						 * @since	1.10.9
-						 * 
-						 * @param	bool									$should_replace Whether the replacement should take place
+				}
+			}
+			else {
+				if (
+					empty( $attributes['regex'] )
+					|| ! \preg_match_all( $this->provider->get_pattern(), $element->getAttribute( $element_attribute ), $matches )
+				) {
+					continue;
+				}
+				
+				foreach ( $matches[0] as $matched_content ) {
+					/**
+					 * Filter whether the replacement should take place for given matches.
+					 * 
+					 * @since	1.10.9
+					 * 
+					 * @param	bool									$should_replace Whether the replacement should take place
 					 * @param	string									$matched_content Actual matched content
-						 * @param	\epiphyt\Embed_privacy\embed\Provider	$provider Provider object
-						 * @param	string									$content Current content
-						 * @param	mixed[]									$attributes Current attributes
-						 */
-						$should_replace = \apply_filters( 'embed_privacy_should_replace_match', true, $matched_content, $this->provider, $content, $attributes );
-						
-						if ( ! $should_replace ) {
-							continue 2;
-						}
+					 * @param	\epiphyt\Embed_privacy\embed\Provider	$provider Provider object
+					 * @param	string									$content Current content
+					 * @param	mixed[]									$attributes Current attributes
+					 */
+					$should_replace = \apply_filters( 'embed_privacy_should_replace_match', true, $matched_content, $this->provider, $content, $attributes );
+					
+					if ( ! $should_replace ) {
+						continue 2;
 					}
-				}
-				
-				/* translators: embed title */
-				$attributes['embed_title'] = $element->hasAttribute( 'title' ) ? $element->getAttribute( 'title' ) : '';
-				$attributes['embed_url'] = $element->getAttribute( $attributes['element_attribute'] );
-				$attributes['height'] = $element->hasAttribute( 'height' ) ? $element->getAttribute( 'height' ) : 0;
-				$attributes['width'] = $element->hasAttribute( 'width' ) ? $element->getAttribute( 'width' ) : 0;
-				
-				// get overlay template as DOM element
-				$template_dom->loadHTML(
-					'<html><meta charset="utf-8">' . \str_replace( '%', '%_epi_', Template::get( $this->provider, $dom->saveHTML( $element ), $attributes ) ) . '</html>',
-					\LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD
-				);
-				$overlay = null;
-				
-				/** @var	\DOMElement $div */
-				foreach ( $template_dom->getElementsByTagName( 'div' ) as $div ) {
-					if ( \stripos( $div->getAttribute( 'class' ), 'embed-privacy-container' ) !== false ) {
-						$overlay = $div;
-						break;
-					}
-				}
-				
-				// store the elements to replace (see regressive loop down below)
-				if ( $overlay instanceof DOMNode || $overlay instanceof DOMElement ) {
-					$replacements[] = [
-						'element' => $element,
-						'replace' => $dom->importNode( $overlay, true ),
-					];
-				}
-				
-				// reset embed provider name
-				if ( $this->provider->is_unknown() ) {
-					$this->provider->set_name( '' );
-					$this->provider->set_title( '' );
 				}
 			}
 			
-			if ( ! empty( $replacements ) ) {
-				$this->replacements = \array_merge( $this->replacements, $replacements );
-				Embed_Privacy::get_instance()->has_embed = true;
-				$elements = $dom->getElementsByTagName( $tag );
-				$i = $elements->length - 1;
-				
-				// use regressive loop for replaceChild()
-				// see: https://www.php.net/manual/en/domnode.replacechild.php#50500
-				while ( $i > -1 ) {
-					$element = $elements->item( $i );
-					
-					foreach ( $replacements as $replacement ) {
-						if ( $replacement['element'] === $element ) {
-							$element->parentNode->replaceChild( $replacement['replace'], $replacement['element'] ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
-						}
-					}
-					
-					--$i;
-				}
-				
-				$content = $dom->saveHTML( $dom->documentElement ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+			/* translators: embed title */
+			$attributes['embed_title'] = $element->hasAttribute( 'title' ) ? $element->getAttribute( 'title' ) : '';
+			$attributes['embed_url'] = $element->getAttribute( $element_attribute );
+			$attributes['height'] = $element->hasAttribute( 'height' ) ? $element->getAttribute( 'height' ) : 0;
+			$attributes['width'] = $element->hasAttribute( 'width' ) ? $element->getAttribute( 'width' ) : 0;
+			
+			$overlay = Template::get( $this->provider, $item['html'], $attributes );
+			
+			if ( \str_contains( $overlay, 'embed-privacy-container' ) ) {
+				$replacements[] = [
+					'html' => $item['html'],
+					'offset' => $item['offset'],
+					'replace' => $overlay,
+				];
+				$skip_until = $item['offset'] + \strlen( $item['html'] );
+			}
+			
+			// reset embed provider name
+			if ( $this->provider->is_unknown() ) {
+				$this->provider->set_name( '' );
+				$this->provider->set_title( '' );
 			}
 		}
 		
-		\libxml_use_internal_errors( $use_errors );
+		if ( ! empty( $replacements ) ) {
+			$this->replacements = \array_merge( $this->replacements, $replacements );
+			Embed_Privacy::get_instance()->has_embed = true;
+			$content = HTML_Elements::replace( $content, $replacements );
+		}
 		
 		$i = -1;
 		
@@ -467,7 +414,7 @@ final class Replacement {
 					$this->provider->is_system()
 					&& \str_contains( $matched_content, 'class="wp-block-embed__wrapper' )
 				) {
-					return self::transform_replaced_characters( $content, $character_replacements );
+					return $content;
 				}
 				
 				/**
@@ -497,14 +444,7 @@ final class Replacement {
 			}
 		}
 		
-		// decode to make sure there is nothing left encoded if replacements have been made
-		// otherwise, content is untouched by DOMDocument, and we don't need a decoding
-		// only required for WPBakery Page Builder
-		if ( ! empty( $this->replacements ) && \str_contains( $content, 'vc_row' ) ) {
-			$content = \rawurldecode( $content );
-		}
-		
-		return self::transform_replaced_characters( $content, $character_replacements );
+		return $content;
 	}
 	
 	/**
@@ -592,40 +532,5 @@ final class Replacement {
 		 * This filter is documented in inc/embed/class-replacement.php.
 		 */
 		$this->providers[] = \apply_filters( 'embed_privacy_overlay_provider', $current_provider, $content, $url );
-	}
-	
-	/**
-	 * Transform all replaced characters to their original version.
-	 * 
-	 * @param	string					$content Content to transform
-	 * @param	array<string, string>	$replacements List of replacements
-	 * @return	string Transformed content
-	 */
-	private static function transform_replaced_characters( $content, array $replacements ) {
-		return \str_replace(
-			\array_merge(
-				[
-					'<html><meta charset="utf-8">',
-					'</html>',
-					'%20data-epi-spacing%20',
-					'"data-epi-spacing%20',
-					'%_epi_20data-epi-spacing%_epi_20', // % has been replaced with %_epi_ after replacing spaces
-					' data-epi-spacing',
-				],
-				\array_values( $replacements )
-			),
-			\array_merge(
-				[
-					'',
-					'',
-					' ',
-					'" ',
-					' ',
-					' ',
-				],
-				\array_keys( $replacements )
-			),
-			$content
-		);
 	}
 }

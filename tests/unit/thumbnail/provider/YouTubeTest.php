@@ -20,6 +20,7 @@ final class YouTubeTest extends MockeryTestCase
     {
         parent::setUp();
         setUp();
+        \Brain\Monkey\Functions\when('wp_parse_url')->alias('parse_url');
         stubTranslationFunctions();
     }
 

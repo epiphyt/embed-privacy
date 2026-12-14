@@ -21,6 +21,7 @@ final class SlideShareTest extends MockeryTestCase
     {
         parent::setUp();
         setUp();
+        \Brain\Monkey\Functions\when('wp_parse_url')->alias('parse_url');
         stubTranslationFunctions();
     }
 
@@ -82,6 +83,32 @@ final class SlideShareTest extends MockeryTestCase
         expect('get_post')->never();
 
         SlideShare::get((object) ['html' => '', 'thumbnail_url' => ''], 'https://vimeo.com/1');
+    }
+
+    public function testGetIgnoresProviderDomainOutsideOfHost(): void
+    {
+        expect('get_post')->never();
+
+        SlideShare::get(
+            (object) [
+                'html' => '<iframe src="https://www.slideshare.net/slideshow/embed_code/key/AbC123"></iframe>',
+                'thumbnail_url' => 'https://evil.example/x.jpg',
+            ],
+            'https://evil.example/slideshare.net'
+        );
+    }
+
+    public function testSaveRejectsUnsafeId(): void
+    {
+        expect('get_post')->once()->andReturn((object) ['ID' => 1]);
+        expect('download_url')->never();
+        expect('update_post_meta')->never();
+
+        SlideShare::save(
+            'a);position:fixed;inset:0;--x:(',
+            'https://www.slideshare.net/foo/bar',
+            'https://evil.example/x.jpg'
+        );
     }
 
     protected function tearDown(): void

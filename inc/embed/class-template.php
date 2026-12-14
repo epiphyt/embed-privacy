@@ -46,8 +46,8 @@ final class Template {
 	 * Get an overlay template.
 	 * 
 	 * @param	\epiphyt\Embed_Privacy\embed\Provider|string	$provider The embed provider
-	 * @param	string	$output The output before replacing it
-	 * @param	array	$attributes Additional attributes
+	 * @param	string											$output The output before replacing it
+	 * @param	array											$attributes Additional attributes
 	 * @return	string The overlay template
 	 */
 	public static function get( $provider, $output, $attributes = [] ) {
@@ -174,7 +174,7 @@ final class Template {
 						$privacy_policy = $provider->get_privacy_policy_url();
 					}
 					
-					echo \wp_kses_post( self::ensure_localized_content( $description, $provider ) ) . \PHP_EOL;
+					echo \wp_kses_post( self::ensure_localized_content( \nl2br( $description ), $provider ) ) . \PHP_EOL;
 					
 					if ( $privacy_policy ) {
 						?>
@@ -358,7 +358,7 @@ final class Template {
 			$footer_link_title = \sprintf(
 			/* translators: content name  */
 				\esc_html__( 'Open %s directly', 'embed-privacy' ),
-				$provider->get_content_name()
+				\esc_html( $provider->get_content_name() )
 			);
 		}
 		else {

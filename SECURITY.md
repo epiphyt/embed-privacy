@@ -6,8 +6,8 @@ We usually only support the latest major version.
 
 | Version  | Supported          |
 | -------- | ------------------ |
-| 1.13.x   | :white_check_mark: |
-| < 1.13   | :x:                |
+| 1.14.x   | :white_check_mark: |
+| < 1.14   | :x:                |
 
 ## How can I report security bugs?
 

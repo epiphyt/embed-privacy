@@ -165,6 +165,46 @@ final class CoverBlockTest extends MockeryTestCase
         $this->assertLessThan($embedBackgroundPos, $dimPos);
     }
 
+    public function testMovesOnlyTheDimAndLeavesEverythingElseByteIdentical(): void
+    {
+        $dim = '<span aria-hidden="true" class="wp-block-cover__background has-background-dim"></span>';
+        $before = '<p><img src="https://a.invalid/x&quot;onerror=alert(1)//" alt="pic"> %3Cb%3E über</p>';
+        $after = '<p class=\'after\'>after &amp; more</p>';
+        $cover = static function (string $dimInside, string $dimOutside): string {
+            return '<div class="wp-block-cover is-light">'
+                . $dimOutside
+                . '<figure class="wp-block-cover__embed-background">'
+                . '<div class="embed-privacy-container is-disabled embed-youtube">'
+                . $dimInside
+                . '<div class="embed-privacy-overlay"><p>Overlay</p></div>'
+                . '<div class="embed-privacy-content"><script>var x = \'{"embed":"&lt;iframe&gt;"}\';</script></div>'
+                . '</div>'
+                . '</figure>'
+                . '<div class="wp-block-cover__inner-container"><p>Inner</p></div>'
+                . '</div>';
+        };
+
+        $output = Cover_Block::replace_background_dim($before . $cover('', $dim) . $after);
+
+        $this->assertSame($before . $cover($dim, '') . $after, $output);
+        // running it again does not change anything
+        $this->assertSame($output, Cover_Block::replace_background_dim($output));
+    }
+
+    public function testMatchesClassNamesExactly(): void
+    {
+        $content = '<div class="wp-block-cover">'
+            . '<span class="wp-block-cover__background-color" id="dim"></span>'
+            . '<div class="wp-block-cover__embed-background">'
+            . '<div class="embed-privacy-container">'
+            . '<div class="embed-privacy-overlay"></div>'
+            . '</div>'
+            . '</div>'
+            . '</div>';
+
+        $this->assertSame($content, Cover_Block::replace_background_dim($content));
+    }
+
     protected function tearDown(): void
     {
         tearDown();

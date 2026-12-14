@@ -30,8 +30,8 @@ final class Style {
 	 * @since	1.11.0 First parameter must be a provider object
 	 * 
 	 * @param	string|\epiphyt\Embed_Privacy\embed\Provider	$provider Provider object
-	 * @param	null	$deprecated Deprecated parameter
-	 * @param	array	$attributes Additional embed attributes
+	 * @param	null											$deprecated Deprecated parameter
+	 * @param	array											$attributes Additional embed attributes
 	 */
 	public function __construct( $provider, $deprecated = null, $attributes = [] ) {
 		if ( \is_string( $provider ) ) {
@@ -102,14 +102,18 @@ final class Style {
 		
 		if ( ! empty( $background['path'] ) ) {
 			$this->styling['container']['background-image'] = \sprintf(
-				'url(%1$s?ver=%2$s)',
+				'url("%1$s?ver=%2$s")',
 				\esc_url( $background['url'] ),
-				$background['version']
+				\rawurlencode( (string) $background['version'] )
 			);
 		}
 		
 		if ( ! empty( $logo['path'] ) ) {
-			$this->styling['logo']['background-image'] = \sprintf( 'url(%1$s?ver=%2$s)', \esc_url( $logo['url'] ), $logo['version'] );
+			$this->styling['logo']['background-image'] = \sprintf(
+				'url("%1$s?ver=%2$s")',
+				\esc_url( $logo['url'] ),
+				\rawurlencode( (string) $logo['version'] )
+			);
 		}
 	}
 	
@@ -143,7 +147,7 @@ final class Style {
 					$theme_json_data = WP_Theme_JSON_Resolver::get_theme_data();
 					
 					if ( ! empty( $theme_json_data->get_settings()['layout']['contentSize'] ) ) {
-						$content_width = (int) \preg_replace( '/[^\d]*/', '',  $theme_json_data->get_settings()['layout']['contentSize'] );
+						$content_width = (int) \preg_replace( '/[^\d]*/', '', $theme_json_data->get_settings()['layout']['contentSize'] );
 					}
 				}
 				
