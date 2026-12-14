@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\integration;
 
+use epiphyt\Embed_Privacy\data\Replacer;
 use epiphyt\Embed_Privacy\Embed_Privacy;
 use epiphyt\Embed_Privacy\integration\Buddypress;
 use Mockery;
@@ -48,6 +49,12 @@ final class BuddypressTest extends MockeryTestCase
         );
         $this->assertNotFalse(
             \Brain\Monkey\Actions\has('bp_enqueue_community_scripts', [Buddypress::class, 'enqueue_assets'])
+        );
+        $this->assertNotFalse(
+            \Brain\Monkey\Filters\has('bp_activity_comment_content', [Buddypress::class, 'replace_activity_content'])
+        );
+        $this->assertNotFalse(
+            \Brain\Monkey\Filters\has('bp_embed_oembed_html', [Replacer::class, 'replace_oembed'])
         );
         $this->assertNotFalse(
             \Brain\Monkey\Filters\has('bp_get_activity_content_body', [Buddypress::class, 'replace_activity_content'])

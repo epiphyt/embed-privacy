@@ -180,6 +180,14 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 1.14.1 =
+* Security: Validate Elementor YouTube URLs before embedding
+* Security: Don't decode the whole content and replace the embeds safely
+* Security: Harden check for embed URL from the current site
+* Fixed: Losing X/Twitter author names with ampersand
+* Fixed: Embeds in BuddyPress activity replies are now replaced
+* Removed: Filter `embed_privacy_overlay_character_replacements`, since it doesn't serve a purpose anymore
+
 = 1.14.0 =
 * Added: New attribute `headline_level` for the opt-out shortcode
 * Added: Notice that the link to the privacy policy opens in a new tab

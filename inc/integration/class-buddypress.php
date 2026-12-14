@@ -19,6 +19,8 @@ final class Buddypress {
 	public static function init() {
 		\add_action( 'bp_enqueue_community_scripts', [ self::class, 'register_scripts' ], 2 );
 		\add_action( 'bp_enqueue_community_scripts', [ self::class, 'enqueue_assets' ] );
+		\add_filter( 'bp_activity_comment_content', [ self::class, 'replace_activity_content' ] );
+		\add_filter( 'bp_embed_oembed_html', [ Replacer::class, 'replace_oembed' ], 10, 3 );
 		\add_filter( 'bp_get_activity_content_body', [ self::class, 'replace_activity_content' ] );
 	}
 	
