@@ -182,7 +182,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 = 1.14.1 =
 * Security: Validate Elementor YouTube URLs before embedding
-* Security: Don't decode the whole content and replace the embeds safely
+* Security: Don't decode the whole content and replace the embeds safely ([CVE-2026-150852](https://www.cve.org/CVERecord?id=CVE-2026-150852), [CVE-2026-150853](https://www.cve.org/CVERecord?id=CVE-2026-150853))
 * Security: Harden check for embed URL from the current site
 * Fixed: Losing X/Twitter author names with ampersand
 * Fixed: Embeds in BuddyPress activity replies are now replaced
