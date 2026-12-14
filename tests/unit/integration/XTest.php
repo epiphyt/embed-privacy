@@ -148,6 +148,18 @@ final class XTest extends MockeryTestCase
         $this->assertStringNotContainsString('January 1, 2024', $result);
     }
 
+    public function testGetLocalTweetKeepsSpecialCharactersInLocalizedDate(): void
+    {
+        stubs([
+            'get_option' => 'j. F Y',
+            'wp_date' => '1. Jan & Feb <b> &amp;',
+        ]);
+
+        $result = X::get_local_tweet($this->tweetEmbed('twitter.com'));
+
+        $this->assertStringContainsString('>1. Jan &amp; Feb &lt;b&gt; &amp;amp;</a>', $result);
+    }
+
     public function testGetLocalTweetHandlesXComStatusLink(): void
     {
         stubs([

@@ -82,7 +82,12 @@ class X {
 			$l10n_date = \wp_date( \get_option( 'date_format' ), \strtotime( $link->nodeValue ) );
 			
 			if ( \is_string( $l10n_date ) ) {
-				$link->nodeValue = $l10n_date;
+				// setting nodeValue parses the value for entities, a text node does not
+				while ( $link->firstChild ) {
+					$link->removeChild( $link->firstChild );
+				}
+				
+				$link->appendChild( $dom->createTextNode( $l10n_date ) );
 			}
 			
 			// move link inside meta div
