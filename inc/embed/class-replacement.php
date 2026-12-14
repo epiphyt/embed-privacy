@@ -236,7 +236,7 @@ final class Replacement {
 				continue;
 			}
 			
-			$element = HTML_Elements::get_dom_element( $item['html'], $item['tag'] );
+			$element = HTML_Elements::get_dom_element( $item['start_tag'], $item['tag'] );
 			
 			if ( ! $element instanceof \DOMElement ) {
 				continue;

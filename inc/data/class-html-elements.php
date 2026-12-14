@@ -27,7 +27,7 @@ final class HTML_Elements {
 	 * 
 	 * @param	string		$content Content to search in
 	 * @param	string[]	$tags List of tag names
-	 * @return	array<int, array{html: string, offset: int, tag: string}> List of elements
+	 * @return	array<int, array{html: string, offset: int, start_tag: string, tag: string}> List of elements
 	 */
 	public static function get( $content, array $tags ) {
 		$tags = \array_filter( \array_map( 'strtolower', $tags ), static function( $tag ) {
@@ -58,6 +58,7 @@ final class HTML_Elements {
 			$elements[] = [
 				'html' => \substr( $content, $offset, $end - $offset ),
 				'offset' => $offset,
+				'start_tag' => $match[0][0],
 				'tag' => $tag,
 			];
 		}
@@ -69,8 +70,10 @@ final class HTML_Elements {
 	 * Get a DOM element of an element's HTML.
 	 * 
 	 * Only used to read it; the DOM must never be serialized back to HTML.
+	 * To read only its attributes, pass its start tag, which is much faster
+	 * for elements with a lot of content.
 	 * 
-	 * @param	string	$html HTML of a single element
+	 * @param	string	$html HTML of a single element or its start tag
 	 * @param	string	$tag Tag name of the element
 	 * @return	\DOMElement|null DOM element or null if it could not be parsed
 	 */

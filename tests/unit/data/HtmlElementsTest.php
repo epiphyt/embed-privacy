@@ -21,11 +21,13 @@ final class HtmlElementsTest extends TestCase
             [
                 'html' => '<IFRAME src="x"></IFRAME>',
                 'offset' => 8,
+                'start_tag' => '<IFRAME src="x">',
                 'tag' => 'iframe',
             ],
             [
                 'html' => '<embed src="y">',
                 'offset' => 41,
+                'start_tag' => '<embed src="y">',
                 'tag' => 'embed',
             ],
         ], $elements);
@@ -94,6 +96,16 @@ final class HtmlElementsTest extends TestCase
 
         $this->assertInstanceOf(\DOMElement::class, $element);
         $this->assertSame('Ünïcödé & more', $element->getAttribute('title'));
+    }
+
+    public function testGetDomElementReadsAttributesFromStartTag(): void
+    {
+        $elements = HTML_Elements::get('<div class="a" data-x="1"><div>b</div></div>', ['div']);
+        $element = HTML_Elements::get_dom_element($elements[0]['start_tag'], 'div');
+
+        $this->assertInstanceOf(\DOMElement::class, $element);
+        $this->assertSame('a', $element->getAttribute('class'));
+        $this->assertSame('1', $element->getAttribute('data-x'));
     }
 
     public function testGetDomElementReturnsNullForMissingTag(): void
