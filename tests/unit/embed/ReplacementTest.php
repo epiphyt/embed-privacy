@@ -326,6 +326,27 @@ final class ReplacementTest extends MockeryTestCase
         $this->assertStringNotContainsString('<div class="inner">', $output);
     }
 
+    public function testGetKeepsEncodedCommentInAttributeValuesEncoded(): void
+    {
+        $this->stubYouTubeProvider();
+        // libxml serializes &lt;!-- in attribute values as a raw <!--, which
+        // wptexturize then treats as a comment, turning the following text
+        // into attributes
+        $paragraph = '<p>Launch notes. <abbr title="&lt;!--&gt;--&gt;">a</abbr>'
+            . '<abbr title=" autofocus tabindex=1 id=YWxlcnQoMSk= onfocus=eval(atob(this.id)) x">b</abbr></p>';
+        $content = $paragraph
+            . '<figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube">'
+            . '<div class="wp-block-embed__wrapper">'
+            . '<iframe title="Video" width="500" height="281" src="https://www.youtube.com/embed/dQw4w9WgXcQ?feature=oembed"></iframe>'
+            . '</div></figure>';
+
+        $output = (new Replacement($content))->get();
+
+        $this->assertStringContainsString('embed-privacy-container', $output);
+        $this->assertStringStartsWith($paragraph, $output);
+        $this->assertStringNotContainsString('<!-->', $output);
+    }
+
     public function testGetUsesExplicitlyPassedProvider(): void
     {
         expect('get_posts')->andReturn([]);
