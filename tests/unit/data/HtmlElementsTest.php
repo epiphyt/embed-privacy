@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\data;
+
+use epiphyt\Embed_Privacy\data\HTML_Elements;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(HTML_Elements::class)]
+final class HtmlElementsTest extends TestCase
+{
+    public function testGetReturnsElementsWithOffsetsInOrder(): void
+    {
+        $content = '<p>a</p><IFRAME src="x"></IFRAME><p>b</p><embed src="y">';
+
+        $elements = HTML_Elements::get($content, ['embed', 'iframe']);
+
+        $this->assertSame([
+            [
+                'html' => '<IFRAME src="x"></IFRAME>',
+                'offset' => 8,
+                'tag' => 'iframe',
+            ],
+            [
+                'html' => '<embed src="y">',
+                'offset' => 41,
+                'tag' => 'embed',
+            ],
+        ], $elements);
+    }
+
+    public function testGetIncludesSuperfluousEndTagOfVoidElements(): void
+    {
+        $elements = HTML_Elements::get('<embed src="y"> </embed><p>a</p>', ['embed']);
+
+        $this->assertSame('<embed src="y"> </embed>', $elements[0]['html']);
+    }
+
+    public function testGetIgnoresElementsInCommentsScriptsStylesAndTextareas(): void
+    {
+        $content = '<!-- <iframe></iframe> --><script>"<iframe>"</script>'
+            . '<style>/* <iframe> */</style><textarea><iframe></textarea>';
+
+        $this->assertSame([], HTML_Elements::get($content, ['iframe']));
+    }
+
+    public function testGetDoesNotMatchTagsWithSamePrefix(): void
+    {
+        $this->assertSame([], HTML_Elements::get('<divider></divider><embedded>', ['div', 'embed']));
+    }
+
+    public function testGetHandlesQuotedGreaterThanInAttributes(): void
+    {
+        $elements = HTML_Elements::get('<iframe title="a > b" src="x"></iframe>', ['iframe']);
+
+        $this->assertSame('<iframe title="a > b" src="x"></iframe>', $elements[0]['html']);
+    }
+
+    public function testGetMatchesNestedElementsBalanced(): void
+    {
+        $outer = '<div class="a"><div><div>x</div></div><!-- </div> --></div>';
+
+        $elements = HTML_Elements::get($outer . '<div>after</div>', ['div']);
+
+        $this->assertCount(4, $elements);
+        $this->assertSame($outer, $elements[0]['html']);
+        $this->assertSame('<div>after</div>', $elements[3]['html']);
+    }
+
+    public function testGetTreatsIframeContentAsText(): void
+    {
+        $elements = HTML_Elements::get('<iframe><div></iframe><p>a</p>', ['iframe']);
+
+        $this->assertSame('<iframe><div></iframe>', $elements[0]['html']);
+    }
+
+    public function testGetExtendsUnclosedElementsToTheEnd(): void
+    {
+        $elements = HTML_Elements::get('<p>a</p><iframe src="x"><p>b</p>', ['iframe']);
+
+        $this->assertSame('<iframe src="x"><p>b</p>', $elements[0]['html']);
+    }
+
+    public function testGetIgnoresInvalidTagNames(): void
+    {
+        $this->assertSame([], HTML_Elements::get('<iframe></iframe>', ['ifr|ame', '']));
+    }
+
+    public function testGetDomElementReturnsParsedElement(): void
+    {
+        $element = HTML_Elements::get_dom_element('<iframe title="Ünïcödé &amp; more" src="x"></iframe>', 'iframe');
+
+        $this->assertInstanceOf(\DOMElement::class, $element);
+        $this->assertSame('Ünïcödé & more', $element->getAttribute('title'));
+    }
+
+    public function testGetDomElementReturnsNullForMissingTag(): void
+    {
+        $this->assertNull(HTML_Elements::get_dom_element('<p>a</p>', 'iframe'));
+    }
+
+    public function testReplaceOnlyReplacesGivenElements(): void
+    {
+        $content = '<p class=\'x\'>a&quot;b %22</p><iframe src="1"></iframe><p>c</p><iframe src="2"></iframe>';
+        $elements = HTML_Elements::get($content, ['iframe']);
+        $replacements = [];
+
+        foreach ($elements as $element) {
+            $replacements[] = $element + ['replace' => '[' . $element['offset'] . ']'];
+        }
+
+        $this->assertSame(
+            '<p class=\'x\'>a&quot;b %22</p>[29]<p>c</p>[62]',
+            HTML_Elements::replace($content, $replacements)
+        );
+    }
+}
