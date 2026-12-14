@@ -46,7 +46,9 @@ class X {
 		// get text node, which represents the author name
 		// and give it a span with class
 		foreach ( $xpath->query( '//blockquote/text()' ) as $node ) {
-			$author_node = $dom->createElement( 'span', $node->nodeValue );
+			// the value of createElement() is parsed for entities, a text node is not
+			$author_node = $dom->createElement( 'span' );
+			$author_node->appendChild( $dom->createTextNode( $node->nodeValue ) );
 			$author_node->setAttribute( 'class', 'embed-privacy-author-meta' );
 			$node->parentNode->replaceChild( $author_node, $node );
 		}

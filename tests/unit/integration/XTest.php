@@ -114,6 +114,26 @@ final class XTest extends MockeryTestCase
         $this->assertStringContainsString('Hello world', $result);
     }
 
+    public function testGetLocalTweetKeepsEntitiesInAuthorName(): void
+    {
+        stubs([
+            'get_option' => 'Y-m-d',
+            'wp_date' => 'FORMATTED-DATE',
+        ]);
+        $embed = \str_replace(
+            'Author Name (@author)',
+            'Tom &amp; Jerry &amp;lt;3 &lt;b&gt; (@author)',
+            $this->tweetEmbed('twitter.com')
+        );
+
+        $result = X::get_local_tweet($embed);
+
+        $this->assertStringContainsString(
+            '<span class="embed-privacy-author-meta">— Tom &amp; Jerry &amp;lt;3 &lt;b&gt; (@author) </span>',
+            $result
+        );
+    }
+
     public function testGetLocalTweetReformatsStatusLinkDate(): void
     {
         stubs([
