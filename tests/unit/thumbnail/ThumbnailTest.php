@@ -46,6 +46,7 @@ final class ThumbnailTest extends MockeryTestCase
     {
         parent::setUp();
         setUp();
+        \Brain\Monkey\Functions\when('wp_parse_url')->alias('parse_url');
 
         stubTranslationFunctions();
         stubs([
@@ -282,6 +283,40 @@ final class ThumbnailTest extends MockeryTestCase
             ],
             (new Thumbnail())->get_data($post, 'https://www.youtube.com/watch?v=1')
         );
+    }
+
+    public function testGetDataUsesValidStoredFilename(): void
+    {
+        $post = $this->wpFaker->post();
+        stubs([
+            'get_post_meta' => 'youtube-dQw4w9WgXcQ-hqdefault.jpg',
+        ]);
+
+        $this->assertSame(
+            '/var/www/uploads/embed-privacy/thumbnails/youtube-dQw4w9WgXcQ-hqdefault.jpg',
+            (new Thumbnail())->get_data($post, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')['thumbnail_path']
+        );
+    }
+
+    public function testGetDataIgnoresUnsafeStoredFilename(): void
+    {
+        $post = $this->wpFaker->post();
+        stubs([
+            'get_post_meta' => 'slideshare-a);position:fixed;--x:(.jpg',
+        ]);
+
+        $this->assertSame(
+            [
+                'thumbnail_path' => '',
+                'thumbnail_url' => '',
+            ],
+            (new Thumbnail())->get_data($post, 'https://www.youtube.com/watch?v=1')
+        );
+    }
+
+    public function testGetProviderByUrlIgnoresProviderDomainOutsideOfHost(): void
+    {
+        $this->assertNull((new Thumbnail())->get_provider_by_url('https://evil.example/slideshare.net'));
     }
 
     public function testDeleteThumbnailsSkipsNonPrefixedMeta(): void

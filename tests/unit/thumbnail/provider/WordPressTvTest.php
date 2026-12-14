@@ -21,6 +21,7 @@ final class WordPressTvTest extends MockeryTestCase
     {
         parent::setUp();
         setUp();
+        \Brain\Monkey\Functions\when('wp_parse_url')->alias('parse_url');
         stubTranslationFunctions();
     }
 
@@ -28,6 +29,34 @@ final class WordPressTvTest extends MockeryTestCase
     {
         $this->assertTrue(WordPress_TV::is_provider_embed('https://wordpress.tv/2023/01/01/foo/'));
         $this->assertFalse(WordPress_TV::is_provider_embed('https://vimeo.com/1'));
+    }
+
+    public function testSaveFetchesEmbeddedPageSafely(): void
+    {
+        \Brain\Monkey\Functions\stubs([
+            'wp_get_upload_dir' => [
+                'error' => false,
+                'basedir' => '/var/www/uploads',
+                'baseurl' => 'https://www.example.com/uploads',
+            ],
+            'wp_mkdir_p' => true,
+        ]);
+        expect('get_post')->once()->andReturn((object) ['ID' => 1]);
+        expect('wp_remote_get')->never();
+        expect('wp_safe_remote_get')->once()->with('https://wordpress.tv/2023/01/01/foo/')->andReturn([]);
+        expect('wp_remote_retrieve_body')->once()->andReturn('');
+        expect('update_post_meta')->never();
+
+        WordPress_TV::save('abcDEF12', 'https://wordpress.tv/2023/01/01/foo/');
+    }
+
+    public function testSaveRejectsUnsafeId(): void
+    {
+        expect('get_post')->once()->andReturn((object) ['ID' => 1]);
+        expect('wp_safe_remote_get')->never();
+        expect('update_post_meta')->never();
+
+        WordPress_TV::save('x" onload="', 'https://wordpress.tv/2023/01/01/foo/');
     }
 
     public function testGetIdFromEmbedUrl(): void

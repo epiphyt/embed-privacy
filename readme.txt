@@ -184,6 +184,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Security: Validate Elementor YouTube URLs before embedding
 * Security: Don't decode the whole content and replace the embeds safely ([CVE-2026-150852](https://www.cve.org/CVERecord?id=CVE-2026-150852), [CVE-2026-150853](https://www.cve.org/CVERecord?id=CVE-2026-150853))
 * Security: Script elements in Divi dynamic content are no longer allowed, only the overlays of Embed Privacy itself are kept
+* Security: Validate the IDs, domains and image files of downloaded thumbnails
 * Security: Harden check for embed URL from the current site
 * Fixed: Losing X/Twitter author names with ampersand
 * Fixed: Embeds in BuddyPress activity replies are now replaced

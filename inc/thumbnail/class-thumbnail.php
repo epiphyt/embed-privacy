@@ -249,6 +249,11 @@ final class Thumbnail {
 		$id = $provider->get_id( $url );
 		$thumbnail = \get_post_meta( $post->ID, self::METADATA_PREFIX . '_' . $provider::$name . '_' . $id, true );
 		
+		// filenames stored by previous versions may contain arbitrary characters
+		if ( ! self::is_valid_filename( $thumbnail ) ) {
+			$thumbnail = '';
+		}
+		
 		/**
 		 * Filter the thumbnail ID.
 		 * 
@@ -404,10 +409,8 @@ final class Thumbnail {
 		foreach ( $this->providers as $provider ) {
 			$provider_obj = new $provider(); // phpcs:ignore NeutronStandard.Functions.VariableFunctions.VariableFunction
 			
-			foreach ( $provider_obj::$domains as $domain ) {
-				if ( \str_contains( $url, $domain ) ) {
-					return $provider_obj;
-				}
+			if ( $provider_obj::is_provider_embed( $url ) ) {
+				return $provider_obj;
 			}
 		}
 		
@@ -500,6 +503,18 @@ final class Thumbnail {
 		}
 		
 		return $is_in_use;
+	}
+	
+	/**
+	 * Check whether a thumbnail filename contains only safe characters.
+	 * 
+	 * @since	1.14.1
+	 * 
+	 * @param	mixed	$filename Thumbnail filename
+	 * @return	bool Whether the filename is valid
+	 */
+	private static function is_valid_filename( $filename ) {
+		return \is_string( $filename ) && \preg_match( '/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/D', $filename ) === 1;
 	}
 	
 	/**

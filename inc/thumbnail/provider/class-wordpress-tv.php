@@ -3,7 +3,6 @@ namespace epiphyt\Embed_Privacy\thumbnail\provider;
 
 use DOMDocument;
 use DOMXPath;
-use epiphyt\Embed_Privacy\Embed_Privacy;
 use epiphyt\Embed_Privacy\thumbnail\Thumbnail;
 
 /**
@@ -30,7 +29,7 @@ final class WordPress_TV extends Thumbnail_Provider implements Thumbnail_Provide
 	 * {@inheritDoc}
 	 */
 	public static function get( $data, $url ) {
-		if ( ! self::is_provider_embed( $url ) ) {
+		if ( ! self::is_provider_embed( $url ) || empty( $data->html ) ) {
 			return;
 		}
 		
@@ -88,42 +87,33 @@ final class WordPress_TV extends Thumbnail_Provider implements Thumbnail_Provide
 	public static function save( $id, $url, $thumbnail_url = '' ) {
 		$post = \get_post();
 		
-		if ( ! $post ) {
+		if ( ! $post || ! self::is_valid_id( $id ) ) {
 			return;
 		}
-		
-		require_once \ABSPATH . 'wp-admin/includes/file.php';
 		
 		$directory = Thumbnail::get_directory();
 		$thumbnail_path = $directory['base_dir'] . '/' . self::$name . '-' . $id . '.jpg';
 		
 		if ( ! \file_exists( $thumbnail_path ) ) {
+			// download embedded page
+			$page_html = \wp_remote_retrieve_body( \wp_safe_remote_get( $url ) );
+			
+			if ( $page_html === '' ) {
+				return;
+			}
+			
 			$use_errors = \libxml_use_internal_errors( true );
 			$dom = new DOMDocument();
-			// download embedded page
-			$request = \wp_remote_get( $url );
-			
-			$dom->loadHTML(
-				\wp_remote_retrieve_body( $request ),
-				\LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD
-			);
+			$dom->loadHTML( $page_html, \LIBXML_HTML_NOIMPLIED | \LIBXML_HTML_NODEFDTD );
 			$xpath = new DOMXPath( $dom );
 			// get thumbnail URL from og:image meta
 			$og_image = $xpath->evaluate( '//meta[@property="og:image"]/@content' )->item( 0 );
 			
 			\libxml_use_internal_errors( $use_errors );
 			
-			if ( $og_image === null ) {
+			if ( $og_image === null || ! self::download_image( $og_image->value, $thumbnail_path ) ) {
 				return;
 			}
-			
-			$file = \download_url( $og_image->value );
-			
-			if ( \is_wp_error( $file ) ) {
-				return;
-			}
-			
-			Embed_Privacy::get_wp_filesystem()->move( $file, $thumbnail_path );
 		}
 		
 		\update_post_meta(
