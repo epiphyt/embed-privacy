@@ -8,6 +8,22 @@
  * @package	epiphyt\Embed_Privacy
  */
 document.addEventListener( 'DOMContentLoaded', function() {
+	/**
+	 * Hosts that are allowed to be used as YouTube iframe source.
+	 *
+	 * @type	{string[]}
+	 */
+	const allowedHosts = [
+		'm.youtube.com',
+		'music.youtube.com',
+		'www.youtube-nocookie.com',
+		'www.youtube.com',
+		'youtu.be',
+		'youtube-nocookie.com',
+		'youtube.com',
+		'www.youtu.be',
+	];
+
 	replaceYouTubeEmbeds();
 
 	/**
@@ -119,11 +135,28 @@ document.addEventListener( 'DOMContentLoaded', function() {
 				continue;
 			}
 
+			let urlObject;
+
+			try {
+				urlObject = new URL( settings.youtube_url );
+			}
+			catch ( exception ) {
+				continue;
+			}
+
+			// make sure the URL is an actual YouTube URL to prevent arbitrary
+			// values such as javascript: URLs from becoming the iframe source
+			if ( urlObject.protocol !== 'https:' && urlObject.protocol !== 'http:' ) {
+				continue;
+			}
+
+			if ( allowedHosts.indexOf( urlObject.hostname ) === -1 ) {
+				continue;
+			}
+
 			let url = settings.youtube_url.replace( 'watch?v=', 'embed/' );
 
-			if ( settings.youtube_url.indexOf( 'youtu.be' ) !== -1 ) {
-				const urlObject = new URL( settings.youtube_url );
-
+			if ( urlObject.hostname === 'youtu.be' || urlObject.hostname === 'www.youtu.be' ) {
 				url = 'https://www.youtube-nocookie.com/embed' + urlObject.pathname;
 			}
 
