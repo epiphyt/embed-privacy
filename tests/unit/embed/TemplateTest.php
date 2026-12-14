@@ -224,6 +224,19 @@ final class TemplateTest extends MockeryTestCase
         $this->assertStringContainsString('Open video directly', $output);
     }
 
+    public function testFooterLinkEscapesContentName(): void
+    {
+        $provider = $this->makeProvider();
+        $provider->set_content_name('<img src=x onerror=alert(1)>');
+
+        $output = Template::get($provider, '<iframe src="https://example.org/x"></iframe>', [
+            'embed_url' => 'https://youtube.example/watch?v=1',
+        ]);
+
+        $this->assertStringNotContainsString('<img', $output);
+        $this->assertStringContainsString('Open &lt;img src=x onerror=alert(1)&gt; directly', $output);
+    }
+
     public function testFooterLinkUsesEmbedTitle(): void
     {
         $output = Template::get($this->makeProvider(), '<iframe src="https://example.org/x"></iframe>', [

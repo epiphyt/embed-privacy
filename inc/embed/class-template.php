@@ -358,7 +358,7 @@ final class Template {
 			$footer_link_title = \sprintf(
 			/* translators: content name  */
 				\esc_html__( 'Open %s directly', 'embed-privacy' ),
-				$provider->get_content_name()
+				\esc_html( $provider->get_content_name() )
 			);
 		}
 		else {

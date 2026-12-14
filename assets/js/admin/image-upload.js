@@ -46,11 +46,16 @@ jQuery( document ).ready( function( $ ) {
 		
 		meta_image_frame.on( 'select', function() {
 			var media_attachment = meta_image_frame.state().get('selection').first().toJSON();
-			
+			var image_url = media_attachment.url;
+
+			if ( typeof media_attachment.sizes !== 'undefined' ) {
+				image_url = typeof media_attachment.sizes.thumbnail !== 'undefined' ? media_attachment.sizes.thumbnail.url : media_attachment.sizes.full.url;
+			}
+
 			// clear the image container
 			container.find( 'img' ).remove();
 			// add uploaded/selected image
-			container.prepend( '<img src="' + ( typeof media_attachment.sizes !== 'undefined' ? typeof media_attachment.sizes.thumbnail !== 'undefined' ? media_attachment.sizes.thumbnail.url : media_attachment.sizes.full.url : media_attachment.url ) + '" alt="">' );
+			container.prepend( $( '<img>', { alt: '', src: image_url } ) );
 			// don't hide the container anymore
 			container.removeClass( 'embed-privacy-hidden' );
 			// store attachment ID
