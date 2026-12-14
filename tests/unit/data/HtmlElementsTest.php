@@ -48,6 +48,18 @@ final class HtmlElementsTest extends TestCase
         $this->assertSame([], HTML_Elements::get($content, ['iframe']));
     }
 
+    public function testGetReturnsRequestedScriptElements(): void
+    {
+        $script = '<script>var markup = "<div></div>";</script>';
+        $content = '<p>a</p>' . $script . '<style>p{}</style><div>b</div>';
+
+        $elements = HTML_Elements::get($content, ['div', 'script']);
+
+        $this->assertCount(2, $elements);
+        $this->assertSame($script, $elements[0]['html']);
+        $this->assertSame('<div>b</div>', $elements[1]['html']);
+    }
+
     public function testGetDoesNotMatchTagsWithSamePrefix(): void
     {
         $this->assertSame([], HTML_Elements::get('<divider></divider><embedded>', ['div', 'embed']));

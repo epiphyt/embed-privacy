@@ -23,7 +23,8 @@ final class HTML_Elements {
 	 * Get all elements with given tag names in the order of their appearance.
 	 * 
 	 * Elements inside comments as well as script, style and textarea elements
-	 * are ignored.
+	 * are ignored. Script, style and textarea elements themselves are only
+	 * returned if they are requested.
 	 * 
 	 * @param	string		$content Content to search in
 	 * @param	string[]	$tag_names List of tag names
@@ -38,8 +39,11 @@ final class HTML_Elements {
 			return [];
 		}
 		
+		$skipped_tag_names = \array_diff( [ 'script', 'style', 'textarea' ], $tag_names );
+		// a group that never matches keeps the group numbers stable
+		$skipped_tag_pattern = ! empty( $skipped_tag_names ) ? \implode( '|', $skipped_tag_names ) : '(?!)';
 		$tag_pattern = '(' . \implode( '|', $tag_names ) . ')(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>';
-		$pattern = '/<!--.*?(?:-->|\z)|<(script|style|textarea)(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>.*?(?:<\/\1\s*>|\z)|<' . $tag_pattern . '/is';
+		$pattern = '/<!--.*?(?:-->|\z)|<(' . $skipped_tag_pattern . ')(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>.*?(?:<\/\1\s*>|\z)|<' . $tag_pattern . '/is';
 		
 		if ( ! \preg_match_all( $pattern, $content, $matches, \PREG_SET_ORDER | \PREG_OFFSET_CAPTURE ) ) {
 			return [];
