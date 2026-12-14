@@ -2,7 +2,6 @@
 namespace epiphyt\Embed_Privacy\integration;
 
 use Activitypub\Signature;
-use DateTimeImmutable;
 use epiphyt\Embed_Privacy\data\Embed_Cache;
 
 /**
@@ -74,25 +73,79 @@ final class Activitypub {
 	}
 	
 	/**
+	 * Get the allowed HTML of the content of a local toot.
+	 * 
+	 * Only text formatting is allowed, since a local toot must not load
+	 * any resource from a remote server.
+	 * 
+	 * @since	1.14.1
+	 * 
+	 * @return	array<string, array<string, bool>> List of allowed HTML elements and attributes
+	 */
+	private static function get_allowed_content_html() {
+		$allowed_html = [
+			'a' => [
+				'class' => true,
+				'href' => true,
+				'rel' => true,
+			],
+			'span' => [
+				'class' => true,
+			],
+		];
+		
+		foreach ( [ 'b', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'i', 'li', 'ol', 'p', 'pre', 's', 'strong', 'u', 'ul' ] as $element ) {
+			$allowed_html[ $element ] = [];
+		}
+		
+		return $allowed_html;
+	}
+	
+	/**
+	 * Get the formatted date of a local toot.
+	 * 
+	 * @since	1.14.1
+	 * 
+	 * @param	mixed	$published Published date of the ActivityPub object
+	 * @return	string Formatted date or an empty string if the date is invalid
+	 */
+	private static function get_formatted_date( $published ) {
+		if ( ! \is_string( $published ) || $published === '' ) {
+			return '';
+		}
+		
+		try {
+			$date = new \DateTimeImmutable( $published );
+		}
+		catch ( \Exception $exception ) {
+			return '';
+		}
+		
+		return $date->setTimezone( \wp_timezone() )->format( \get_option( 'date_format' ) . ' ' . \get_option( 'time_format' ) );
+	}
+	
+	/**
 	 * Get a local toot.
 	 * 
 	 * @param	\stdClass	$data ActivityPub response object
 	 * @return	string Local toot markup
 	 */
 	private static function get_local_toot( $data ) {
-		$date = new DateTimeImmutable( $data->published );
-		$date = $date->setTimezone( \wp_timezone() );
-		
+		$content = isset( $data->content ) && \is_string( $data->content ) ? $data->content : '';
+		$published = isset( $data->published ) ? $data->published : '';
+		$url = isset( $data->url ) && \is_string( $data->url ) ? $data->url : '';
 		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		$attributed_to = isset( $data->attributedTo ) && \is_string( $data->attributedTo ) ? $data->attributedTo : '';
+		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		
 		return \sprintf(
 			self::$toot_template,
-			\wp_kses_post( $data->content ),
-			\esc_html( self::get_username_from_attributed_to( $data->attributedTo ) ),
-			\esc_url( $data->attributedTo ),
-			$date->format( \get_option( 'date_format' ) . ' ' . \get_option( 'time_format' ) ),
-			\esc_url( $data->url )
+			\wp_kses( $content, self::get_allowed_content_html() ),
+			\esc_html( self::get_username_from_attributed_to( $attributed_to ) ),
+			\esc_url( $attributed_to ),
+			\esc_html( self::get_formatted_date( $published ) ),
+			\esc_url( $url )
 		);
-		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 	}
 	
 	/**
@@ -143,8 +196,15 @@ final class Activitypub {
 			'Tombstone',
 		];
 		
-		$has_context = isset( $content->{'@context'} ) && $content->{'@context'}[0] === 'https://www.w3.org/ns/activitystreams';
-		$is_type = \in_array( $content->type, $supported_types, true );
+		$context = isset( $content->{'@context'} ) ? $content->{'@context'} : null;
+		
+		// the context can be a single URL or a list with the URL as first item
+		if ( \is_array( $context ) ) {
+			$context = \reset( $context );
+		}
+		
+		$has_context = $context === 'https://www.w3.org/ns/activitystreams';
+		$is_type = isset( $content->type ) && \in_array( $content->type, $supported_types, true );
 		
 		return $has_context && $is_type;
 	}
