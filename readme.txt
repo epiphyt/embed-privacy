@@ -186,6 +186,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Security: Harden check for embed URL from the current site
 * Fixed: Losing X/Twitter author names with ampersand
 * Fixed: Embeds in BuddyPress activity replies are now replaced
+* Fixed: Embeds in content loaded dynamically into nested elements can now be enabled
 * Removed: Filter `embed_privacy_overlay_character_replacements`, since it doesn't serve a purpose anymore
 
 = 1.14.0 =
