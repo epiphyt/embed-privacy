@@ -70,7 +70,8 @@ jobs:
       # Create artifacts
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event.repository.name }}.zip
+          # The file is already a ZIP, so upload it as is (the file name is used as artifact name)
+          archive: false
           path: ${{ github.event.repository.name }}.zip
       # Create release
       - name: Create Release
