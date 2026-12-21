@@ -3,7 +3,7 @@
         "phpunit/phpunit": "^12.5",
         "brain/monkey": "2.*",
         "brain/faker": "dev-master",
-        "epiphyt/coding-standard": "^1.0"
+        "epiphyt/coding-standard": "^1.3"
     },
     "autoload": {
         "classmap": ["inc"]
