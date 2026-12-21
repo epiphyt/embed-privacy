@@ -181,6 +181,9 @@ final class Replacer {
 			return $output;
 		}
 		
+		// the post ID is internal and must not be set via (user-supplied) embed attributes
+		unset( $attributes['post_id'] );
+		
 		$replacement = new Replacement( $output, $url );
 		
 		foreach ( $replacement->get_providers() as $provider ) {

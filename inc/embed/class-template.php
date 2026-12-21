@@ -105,7 +105,12 @@ final class Template {
 		if ( ! empty( $attributes['post_id'] ) ) {
 			$embed_post = \get_post( $attributes['post_id'] );
 			
-			if ( Providers::is_disabled( $embed_post ) ) {
+			if (
+				! $embed_post instanceof \WP_Post
+				|| $embed_post->post_type !== 'epi_embed'
+				|| $embed_post->post_status !== 'publish'
+				|| Providers::is_disabled( $embed_post )
+			) {
 				return $output;
 			}
 		}
