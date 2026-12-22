@@ -2,7 +2,7 @@
 Contributors: epiphyt, kittmedia, krafit
 Tags: oembed, privacy, gutenberg, iframes, performance
 Requires at least: 5.9
-Stable tag: 1.14.1
+Stable tag: 1.14.2
 Tested up to: 7.2
 Requires PHP: 5.6
 License: GPL2
@@ -180,6 +180,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 1.4.2 =
+* Security: The `post_id` parameter is no more allowed for official oEmbeds and is limited to the embed provider post type of Embed Privacy ([CVE-2026-152558](https://www.cve.org/CVERecord?id=CVE-2026-152558))
+
 = 1.14.1 =
 * Security: Validate Elementor YouTube URLs before embedding
 * Security: Don't decode the whole content and replace the embeds safely ([CVE-2026-150852](https://www.cve.org/CVERecord?id=CVE-2026-150852), [CVE-2026-150853](https://www.cve.org/CVERecord?id=CVE-2026-150853))
@@ -255,8 +258,6 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Fixed: Fatal error in combination with Sugar Calendar Lite and Elementor
 
 For the full changelog, please visit [https://docs.epiph.yt/embed-privacy/changelog.html](https://docs.epiph.yt/embed-privacy/changelog.html).
-
-== Upgrade Notice ==
 
 == Screenshots ==
 1. Add embeds using the classic editor or the block editor's embed blocks.
