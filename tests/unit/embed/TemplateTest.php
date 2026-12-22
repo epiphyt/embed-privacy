@@ -305,6 +305,7 @@ final class TemplateTest extends MockeryTestCase
         $post = $this->wpFaker->post([
             'ID' => 6,
             'post_content' => 'Description straight from the post.',
+            'post_status' => 'publish',
             'post_type' => 'epi_embed',
         ]);
         stubs([
