@@ -10,7 +10,9 @@ use epiphyt\Embed_Privacy\integration\Enfold;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+use function Brain\Monkey\Filters\expectApplied;
 use function Brain\Monkey\Filters\has as hasFilter;
+use function Brain\Monkey\Functions\when;
 use function Brain\Monkey\setUp;
 use function Brain\Monkey\tearDown;
 
@@ -158,6 +160,19 @@ final class EnfoldTest extends MockeryTestCase
             'out',
             Enfold::set_video_output('out', ['src' => 'https://www.youtube.com/watch?v=abc'])
         );
+    }
+
+    public function testSetVideoOutputIgnoresPostIdOfShortcode(): void
+    {
+        $this->seedProviders([$this->providerWithPattern('youtube', '/youtube\.com/')]);
+        when('get_post')->justReturn(null);
+        // return an invalid post ID to stop before rendering the overlay
+        expectApplied('embed_privacy_template_attributes')
+            ->once()
+            ->with(['src' => 'https://www.youtube.com/watch?v=abc'], \Mockery::type(Provider::class), 'out')
+            ->andReturn(['post_id' => 1]);
+
+        Enfold::set_video_output('out', ['post_id' => '1', 'src' => 'https://www.youtube.com/watch?v=abc']);
     }
 
     protected function tearDown(): void

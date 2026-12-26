@@ -118,6 +118,9 @@ final class Enfold {
 			return $output;
 		}
 		
+		// the post ID is internal and must not be set via (user-supplied) shortcode attributes
+		unset( $atts['post_id'] );
+		
 		return Template::get( $current_provider, $output, $atts );
 	}
 }
