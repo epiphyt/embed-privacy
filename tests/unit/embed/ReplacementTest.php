@@ -298,6 +298,59 @@ final class ReplacementTest extends MockeryTestCase
         $this->assertSame($content, $output);
     }
 
+    /**
+     * Contents whose only match of the provider is no markup.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function skippedFallbackProvider(): array
+    {
+        $element = '<div title="https://www.youtube.com/x">';
+
+        return [
+            'comment' => ['<!-- ' . $element . ' -->'],
+            'JSON in script' => ['<script type="application/json">{"caption":"' . \addslashes($element) . 'x<\/div><img alt=\"x onerror=alert(1) \">"}</script>'],
+            'match ends in script' => ['<div><script type="a">{"title":"https://www.youtube.com/x","b":"<b>"}</script>' . "\n</div>"],
+            'style' => ['<style>/* ' . $element . ' */</style>'],
+            'textarea' => ['<textarea>' . $element . '</div></textarea>'],
+        ];
+    }
+
+    #[DataProvider('skippedFallbackProvider')]
+    public function testFallbackIgnoresMatchesOutsideOfMarkup(string $content): void
+    {
+        $this->stubYouTubeProvider();
+
+        $this->assertSame($content, (new Replacement($content))->get());
+    }
+
+    #[DataProvider('skippedFallbackProvider')]
+    public function testFallbackStillReplacesMarkupNextToIgnoredMatches(string $content): void
+    {
+        $this->stubYouTubeProvider();
+        $element = '<div title="https://www.youtube.com/x">text</div>';
+
+        $output = (new Replacement($element . $content . $element))->get();
+
+        // identical elements get an own overlay each
+        $this->assertSame(2, \substr_count($output, 'embed-privacy-container'));
+        $this->assertStringContainsString($content, $output);
+        $this->assertStringNotContainsString($element, $output);
+    }
+
+    public function testFallbackReplacesMatchIncludingWholeScript(): void
+    {
+        $this->stubYouTubeProvider();
+        $content = '<p>a</p><div title="https://www.youtube.com/x"><script>var a = 1;</script></div><p>b</p>';
+
+        $output = (new Replacement($content))->get();
+
+        $this->assertSame(1, \substr_count($output, 'embed-privacy-container'));
+        $this->assertStringNotContainsString('<script>var a', $output);
+        $this->assertStringStartsWith('<p>a</p>', $output);
+        $this->assertStringEndsWith('<p>b</p>', $output);
+    }
+
     public function testGetReplacesNestedElementsAsAWhole(): void
     {
         $this->stubYouTubeProvider();

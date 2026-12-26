@@ -152,6 +152,37 @@ final class HTML_Elements {
 	}
 	
 	/**
+	 * Get the ranges of all comments as well as script, style and textarea elements.
+	 * 
+	 * Their content is no markup, so nothing must be replaced inside of them.
+	 * 
+	 * @since	1.14.3
+	 * 
+	 * @param	string	$content Content to search in
+	 * @return	array<int, array{end: int, start: int}> List of ranges
+	 */
+	public static function get_skipped_ranges( $content ) {
+		$pattern = '/<!--.*?(?:-->|\z)|<(script|style|textarea)(?=[\s\/>])' . self::TAG_ATTRIBUTES_PATTERN . '>.*?(?:<\/\1\s*>|\z)/is';
+		
+		// treat everything as skipped if the content cannot be parsed
+		if ( \preg_match_all( $pattern, $content, $matches, \PREG_OFFSET_CAPTURE ) === false ) {
+			return [
+				[
+					'end' => \strlen( $content ),
+					'start' => 0,
+				],
+			];
+		}
+		
+		return \array_map( static function( $found_range ) {
+			return [
+				'end' => $found_range[1] + \strlen( $found_range[0] ),
+				'start' => $found_range[1],
+			];
+		}, $matches[0] );
+	}
+	
+	/**
 	 * Replace elements in content.
 	 * 
 	 * Everything apart from the replaced elements stays byte-identical.

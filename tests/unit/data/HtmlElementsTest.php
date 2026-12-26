@@ -127,6 +127,20 @@ final class HtmlElementsTest extends TestCase
         $this->assertNull(HTML_Elements::get_dom_element('<p>a</p>', 'iframe'));
     }
 
+    public function testGetSkippedRangesReturnsCommentsAndRawTextElements(): void
+    {
+        $parts = ['<p>a</p>', '<!-- <script> -->', '<div>', '<script type="a>b">"</div>"</script>', '</div>', '<textarea><b></textarea>', '<style>x'];
+        $content = \implode('', $parts);
+
+        $ranges = \array_map(
+            static fn (array $range): string => \substr($content, $range['start'], $range['end'] - $range['start']),
+            HTML_Elements::get_skipped_ranges($content)
+        );
+
+        $this->assertSame([$parts[1], $parts[3], $parts[5], $parts[6]], $ranges);
+        $this->assertSame([], HTML_Elements::get_skipped_ranges('<p>text</p>'));
+    }
+
     public function testReplaceOnlyReplacesGivenElements(): void
     {
         $content = '<p class=\'x\'>a&quot;b %22</p><iframe src="1"></iframe><p>c</p><iframe src="2"></iframe>';
