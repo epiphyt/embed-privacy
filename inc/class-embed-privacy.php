@@ -924,6 +924,18 @@ class Embed_Privacy {
 				'show_in_nav_menus' => false,
 				'show_in_rest' => false,
 				'show_ui' => true,
+				// providers affect the whole site, so require the capabilities of an editor
+				'capabilities' => [
+					'delete_posts' => 'delete_others_posts',
+					'delete_private_posts' => 'delete_others_posts',
+					'delete_published_posts' => 'delete_others_posts',
+					'edit_posts' => 'edit_others_posts',
+					'edit_private_posts' => 'edit_others_posts',
+					'edit_published_posts' => 'edit_others_posts',
+					'publish_posts' => 'edit_others_posts',
+					'read_private_posts' => 'edit_others_posts',
+				],
+				'map_meta_cap' => true,
 				'can_export' => true,
 				'has_archive' => false,
 				'exclude_from_search' => true,

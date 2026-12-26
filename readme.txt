@@ -185,6 +185,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 * Security: Embeds in Divi dynamic content are now sanitized before they are stored in an overlay
 * Security: Shortcodes in embed titles and local ActivityPub and X posts are no longer executed
 * Security: The `post_id` attribute of Enfold videos is ignored, since it allowed disabling the overlay
+* Security: Only editors and administrators can manage embed providers
 * Security: Embeds are no longer replaced inside of comments and script, style and textarea elements, which allowed injecting scripts
 
 = 1.4.2 =

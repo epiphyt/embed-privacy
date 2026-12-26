@@ -373,6 +373,22 @@ final class EmbedPrivacyTest extends MockeryTestCase
         Embed_Privacy::register_post_type();
     }
 
+    public function testRegisterPostTypeRequiresEditorCapabilities(): void
+    {
+        expect('register_post_type')->once()->andReturnUsing(function (string $postType, array $arguments): void {
+            // required for own posts, as custom capabilities disable it by default
+            $this->assertTrue($arguments['map_meta_cap']);
+            $this->assertSame(
+                ['delete_others_posts', 'edit_others_posts'],
+                \array_values(\array_unique($arguments['capabilities']))
+            );
+            $this->assertArrayHasKey('edit_posts', $arguments['capabilities']);
+            $this->assertArrayHasKey('publish_posts', $arguments['capabilities']);
+        });
+
+        Embed_Privacy::register_post_type();
+    }
+
     public function testInitRegistersHooks(): void
     {
         stubs([
