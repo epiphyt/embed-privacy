@@ -3,6 +3,7 @@ namespace epiphyt\Embed_Privacy\embed;
 
 use epiphyt\Embed_Privacy\data\Providers;
 use epiphyt\Embed_Privacy\Embed_Privacy;
+use epiphyt\Embed_Privacy\handler\Shortcode;
 
 /**
  * Embed Privacy template related functionality.
@@ -284,7 +285,7 @@ final class Template {
 			/* translators: embed provider */
 			$loaded_message = \sprintf( \__( 'Content from %s has been loaded.', 'embed-privacy' ), $provider->get_title() );
 			?>
-			<button type="button" class="embed-privacy-enable screen-reader-text"><?php echo \esc_html( $button_text ); ?></button>
+			<button type="button" class="embed-privacy-enable screen-reader-text"><?php echo Shortcode::escape_brackets( \esc_html( $button_text ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></button>
 			<div class="embed-privacy-sr-message screen-reader-text" role="status" data-message="<?php echo \esc_attr( $loaded_message ); ?>"></div>
 			
 			<div class="embed-privacy-overlay">
@@ -356,7 +357,7 @@ final class Template {
 			$footer_link_title = \sprintf(
 			/* translators: content name  */
 				\esc_html__( 'Open "%s" directly', 'embed-privacy' ),
-				\esc_html( $attributes['embed_title'] )
+				Shortcode::escape_brackets( \esc_html( $attributes['embed_title'] ) )
 			);
 		}
 		else if ( ! empty( $provider->get_content_name() ) ) {

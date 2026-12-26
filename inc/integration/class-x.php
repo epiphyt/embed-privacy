@@ -2,6 +2,7 @@
 namespace epiphyt\Embed_Privacy\integration;
 
 use epiphyt\Embed_Privacy\data\HTML_Elements;
+use epiphyt\Embed_Privacy\handler\Shortcode;
 
 /**
  * Twitter/X integration for Embed Privacy.
@@ -227,7 +228,9 @@ class X {
 			$skip_until = $blockquote['offset'] + \strlen( $blockquote['html'] );
 		}
 		
-		return '<div class="embed-privacy-local-tweet">' . HTML_Elements::replace( $tweet_html, $replacements ) . '</div>';
+		$tweet_html = HTML_Elements::replace( $tweet_html, $replacements );
+		
+		return '<div class="embed-privacy-local-tweet">' . Shortcode::escape_brackets( $tweet_html ) . '</div>';
 	}
 	
 	/**

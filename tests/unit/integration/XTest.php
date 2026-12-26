@@ -170,6 +170,21 @@ final class XTest extends MockeryTestCase
         $this->assertStringContainsString('<blockquote class="twitter-tweet">' . $text . '<cite', $result);
     }
 
+    public function testGetLocalTweetContainsNoShortcode(): void
+    {
+        stubs([
+            'get_option' => 'Y-m-d',
+            'wp_date' => 'FORMATTED-DATE',
+        ]);
+        $embed = \str_replace(['Hello world', 'Author Name'], ['Hello [gallery]', '[audio]'], $this->tweetEmbed('twitter.com'));
+
+        $result = X::get_local_tweet($embed);
+
+        $this->assertDoesNotMatchRegularExpression('/[\[\]]/', $result);
+        $this->assertStringContainsString('Hello &#091;gallery&#093;', $result);
+        $this->assertStringContainsString('&#091;audio&#093; (@author)', $result);
+    }
+
     public function testGetLocalTweetKeepsStatusLinkInPlaceWithoutAuthor(): void
     {
         stubs([

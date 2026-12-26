@@ -249,6 +249,18 @@ final class TemplateTest extends MockeryTestCase
         $this->assertStringContainsString('Open &quot;My Movie&quot; directly', $output);
     }
 
+    public function testEmbedTitleContainsNoShortcode(): void
+    {
+        $output = Template::get($this->makeProvider(), '<iframe src="https://example.org/x" title="[gallery]"></iframe>', [
+            'embed_title' => 'My [gallery] Movie',
+            'embed_url' => 'https://youtube.example/watch?v=1',
+        ]);
+
+        $this->assertStringNotContainsString('[gallery]', $output);
+        // button and footer link
+        $this->assertSame(2, \substr_count($output, 'My &#091;gallery&#093; Movie'));
+    }
+
     public function testStripNewlinesRemovesLineBreaks(): void
     {
         $withNewlines = Template::get($this->makeProvider(), '<iframe src="https://example.org/x"></iframe>');

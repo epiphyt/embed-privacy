@@ -192,6 +192,41 @@ final class ActivitypubTest extends MockeryTestCase
         $this->assertStringContainsString('@foo@mastodon.social', $result);
     }
 
+    public function testMaybeSetLocalTootContainsNoShortcode(): void
+    {
+        $cache = (object) [
+            '@context' => ['https://www.w3.org/ns/activitystreams'],
+            'type' => 'Note',
+            'published' => '2024-01-01T12:00:00Z',
+            'content' => '<p>Hello [gallery id="1"]</p>',
+            'attributedTo' => 'https://mastodon.social/users/foo',
+            'url' => 'https://mastodon.social/@foo/123',
+        ];
+        stubs([
+            'get_option' => static function ($name) {
+                if ($name === 'date_format') {
+                    return 'Y-m-d';
+                }
+
+                if ($name === 'time_format') {
+                    return 'H:i';
+                }
+
+                return true;
+            },
+            'get_transient' => $cache,
+            'wp_timezone' => new \DateTimeZone('UTC'),
+            'wp_kses' => static function ($string) {
+                return $string;
+            },
+        ]);
+
+        $result = Activitypub::maybe_set_local_toot('custom', 'content', null, 'https://mastodon.social/@foo/123');
+
+        $this->assertDoesNotMatchRegularExpression('/[\[\]]/', $result);
+        $this->assertStringContainsString('<p>Hello &#091;gallery id="1"&#093;</p>', $result);
+    }
+
     public function testMaybeSetLocalTootBuildsTootFromAuthorUrl(): void
     {
         $cache = (object) [

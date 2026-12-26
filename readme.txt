@@ -182,6 +182,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 = 1.14.3 =
 * Security: Square brackets in stored embeds can no longer be combined to a shortcode, which allowed injecting scripts
+* Security: Shortcodes in embed titles and local ActivityPub and X posts are no longer executed
 * Security: Embeds are no longer replaced inside of comments and script, style and textarea elements, which allowed injecting scripts
 
 = 1.4.2 =

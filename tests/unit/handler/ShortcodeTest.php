@@ -102,6 +102,14 @@ final class ShortcodeTest extends MockeryTestCase
         $this->assertNotFalse(has('the_content'));
     }
 
+    public function testEscapeBracketsUsesEntitiesWordPressDoesNotConvertBack(): void
+    {
+        $this->assertSame(
+            '<p title="&#091;a&#093;">&#091;gallery id="1"&#093;</p>',
+            Shortcode::escape_brackets('<p title="[a]">[gallery id="1"]</p>')
+        );
+    }
+
     public function testGetIgnoredReturnsDefaults(): void
     {
         $shortcode = new Shortcode();

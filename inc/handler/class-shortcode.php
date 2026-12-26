@@ -30,6 +30,22 @@ final class Shortcode {
 	}
 	
 	/**
+	 * Escape square brackets in HTML to prevent do_shortcode() from finding shortcodes.
+	 * 
+	 * Needed for any text from remote sources, since embeds are replaced before
+	 * do_shortcode() runs. The leading zero matters, since WordPress converts
+	 * &#91; and &#93; back to square brackets in unescape_invalid_shortcodes().
+	 * 
+	 * @since	1.14.3
+	 * 
+	 * @param	string	$html HTML without script elements
+	 * @return	string HTML with escaped square brackets
+	 */
+	public static function escape_brackets( $html ) {
+		return \str_replace( [ '[', ']' ], [ '&#091;', '&#093;' ], $html );
+	}
+	
+	/**
 	 * Get a list with ignored shortcodes.
 	 * 
 	 * @return	string[] List with ignored shortcodes

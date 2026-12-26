@@ -3,6 +3,7 @@ namespace epiphyt\Embed_Privacy\integration;
 
 use Activitypub\Signature;
 use epiphyt\Embed_Privacy\data\Embed_Cache;
+use epiphyt\Embed_Privacy\handler\Shortcode;
 
 /**
  * ActivityPub integration for Embed Privacy.
@@ -138,14 +139,14 @@ final class Activitypub {
 		$attributed_to = isset( $data->attributedTo ) && \is_string( $data->attributedTo ) ? $data->attributedTo : '';
 		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 		
-		return \sprintf(
+		return Shortcode::escape_brackets( \sprintf(
 			self::$toot_template,
 			\wp_kses( $content, self::get_allowed_content_html() ),
 			\esc_html( self::get_username_from_attributed_to( $attributed_to ) ),
 			\esc_url( $attributed_to ),
 			\esc_html( self::get_formatted_date( $published ) ),
 			\esc_url( $url )
-		);
+		) );
 	}
 	
 	/**
