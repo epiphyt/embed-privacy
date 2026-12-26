@@ -299,7 +299,7 @@ final class Template {
 			</div>
 			
 			<div class="embed-privacy-content">
-				<script>var _oembed_<?php echo $embed_md5; ?> = '<?php echo \addslashes( \wp_json_encode( [ 'embed' => \htmlentities( \preg_replace( '/\s+/S', ' ', $output ) ) ] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>';</script>
+				<script>var _oembed_<?php echo $embed_md5; ?> = '<?php echo self::get_script_string( $output ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>';</script>
 			</div>
 		</div>
 		<?php
@@ -375,5 +375,19 @@ final class Template {
 			\esc_url( $attributes['embed_url'] ),
 			$footer_link_title
 		);
+	}
+	
+	/**
+	 * Get the embed output as content of a single-quoted JavaScript string.
+	 * 
+	 * @param	string	$output The embed output
+	 * @return	string JSON-encoded output, escaped for a JavaScript string
+	 */
+	private static function get_script_string( $output ) {
+		$json = \wp_json_encode( [ 'embed' => \htmlentities( \preg_replace( '/\s+/S', ' ', $output ) ) ] );
+		// do_shortcode() may run afterwards and must not find any shortcode here
+		$json = \str_replace( [ '[', ']' ], [ '\u005b', '\u005d' ], $json );
+		
+		return \addslashes( $json );
 	}
 }

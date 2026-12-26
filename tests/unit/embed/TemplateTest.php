@@ -278,6 +278,38 @@ final class TemplateTest extends MockeryTestCase
         $this->assertStringContainsString('my-embed', $output);
     }
 
+    /**
+     * Get the raw JavaScript string of the stored embed.
+     */
+    private function getScriptString(string $output): string
+    {
+        $this->assertSame(1, \preg_match("/<script>var _oembed_[a-f0-9]{32} = '(.*?)';<\/script>/", $output, $matches));
+
+        return $matches[1];
+    }
+
+    public function testStoredEmbedContainsNoSquareBrackets(): void
+    {
+        // do_shortcode() runs after the replacement, so a bracket inside the
+        // script could be combined with one outside of it to a shortcode
+        $opening = Template::get($this->makeProvider(), '<div title="facebook.com">one [caption x=</div>');
+        $closing = Template::get($this->makeProvider(), '<div title="facebook.com">] end</div>');
+
+        $this->assertDoesNotMatchRegularExpression('/[\[\]]/', $this->getScriptString($opening));
+        $this->assertDoesNotMatchRegularExpression('/[\[\]]/', $this->getScriptString($closing));
+    }
+
+    public function testStoredEmbedKeepsSquareBracketsAfterDecoding(): void
+    {
+        $embed = '<iframe src="https://example.org/x?a[]=1&amp;b=\\u005b" title="It\'s [a] title"></iframe>';
+        $string = $this->getScriptString(Template::get($this->makeProvider(), $embed));
+
+        // the same steps as in the browser: JavaScript string, JSON, HTML entities
+        $data = \json_decode(\stripslashes($string), true);
+
+        $this->assertSame($embed, \html_entity_decode($data['embed'], \ENT_QUOTES));
+    }
+
     public function testReturnsOutputUnchangedWhenPostIsDisabled(): void
     {
         $post = $this->wpFaker->post([

@@ -180,6 +180,9 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 == Changelog ==
 
+= 1.14.3 =
+* Security: Square brackets in stored embeds can no longer be combined to a shortcode, which allowed injecting scripts
+
 = 1.4.2 =
 * Security: The `post_id` parameter is no more allowed for official oEmbeds and is limited to the embed provider post type of Embed Privacy ([CVE-2026-152558](https://www.cve.org/CVERecord?id=CVE-2026-152558))
 
