@@ -85,11 +85,18 @@ final class DiviTest extends MockeryTestCase
         $this->assertNotFalse(
             hasFilter('pre_kses', [Divi::class, 'protect_overlay_markup'])
         );
+        $this->assertNotFalse(
+            hasFilter('embed_privacy_overlay_embed_html', [Divi::class, 'sanitize_embed_html'])
+        );
         $this->assertFalse(
             hasFilter('wp_kses_allowed_html', [Divi::class, 'allow_script_in_post'])
         );
 
         Divi::remove_dynamic_content_filter('');
+
+        $this->assertFalse(
+            hasFilter('embed_privacy_overlay_embed_html', [Divi::class, 'sanitize_embed_html'])
+        );
     }
 
     public function testRemoveDynamicContentFilterReturnsContent(): void
@@ -164,6 +171,44 @@ final class DiviTest extends MockeryTestCase
     public function testProtectOverlayMarkupWithoutRegisteredMarkupReturnsContent(): void
     {
         $this->assertSame('<script>alert(1)</script>', Divi::protect_overlay_markup('<script>alert(1)</script>'));
+    }
+
+    public function testSanitizeEmbedHtmlAllowsOnlyEmbeddingElementsAdditionally(): void
+    {
+        when('wp_kses_allowed_html')->justReturn(['div' => ['title' => true]]);
+        expect('wp_kses')->once()->andReturnUsing(function (string $html, array $allowed_html): string {
+            $this->assertSame(['div', 'embed', 'iframe'], \array_keys($allowed_html));
+            $this->assertArrayHasKey('src', $allowed_html['iframe']);
+            $this->assertArrayNotHasKey('srcdoc', $allowed_html['iframe']);
+            // placeholders must not be created inside of a stored embed
+            $this->assertFalse(hasFilter('pre_kses', [Divi::class, 'protect_overlay_markup']));
+
+            return 'sanitized ' . $html;
+        });
+
+        Divi::add_dynamic_content_filter('');
+
+        $this->assertSame('sanitized <div></div>', Divi::sanitize_embed_html('<div></div>'));
+        // the protection is active again afterwards
+        $this->assertNotFalse(hasFilter('pre_kses', [Divi::class, 'protect_overlay_markup']));
+
+        Divi::remove_dynamic_content_filter('');
+    }
+
+    public function testSanitizeEmbedHtmlResolvesPlaceholdersBeforeSanitizing(): void
+    {
+        $this->stubProtectionFunctions();
+        when('wp_kses_allowed_html')->justReturn([]);
+        when('wp_kses')->alias('strip_tags');
+        $overlay = '<div class="embed-privacy-container"><script>var a;</script></div>';
+
+        Divi::add_dynamic_content_filter('');
+        Divi::register_overlay_markup($overlay, null, []);
+        $stored = Divi::sanitize_embed_html(Divi::protect_overlay_markup('a' . $overlay));
+
+        // otherwise, the overlay would be restored inside the script of another one
+        $this->assertSame('avar a;', $stored);
+        $this->assertSame($stored, Divi::remove_dynamic_content_filter($stored));
     }
 
     public function testAllowScriptInPostIsDeprecatedAndAllowsNothing(): void

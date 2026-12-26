@@ -50,16 +50,19 @@ final class Divi {
 	 * 
 	 * Divi runs wp_kses_post() over dynamic content, which removes the script
 	 * and input elements of an overlay. Thus, overlay markup generated while
-	 * resolving dynamic content is protected from it.
+	 * resolving dynamic content is protected from it and the embed stored in it
+	 * is sanitized separately.
 	 * 
 	 * @since	1.10.9
 	 * @since	1.14.1 Protect generated overlay markup instead of allowing script elements
+	 * @since	1.14.3 Sanitize embeds stored in overlays
 	 * 
 	 * @param	string	$content Current dynamic content
 	 * @return	string Current dynamic content
 	 */
 	public static function add_dynamic_content_filter( $content ) {
 		if ( self::$dynamic_content_level === 0 ) {
+			\add_filter( 'embed_privacy_overlay_embed_html', [ self::class, 'sanitize_embed_html' ], \PHP_INT_MAX );
 			\add_filter( 'embed_privacy_template_markup', [ self::class, 'register_overlay_markup' ], \PHP_INT_MAX, 3 );
 			\add_filter( 'pre_kses', [ self::class, 'protect_overlay_markup' ], \PHP_INT_MAX );
 		}
@@ -245,6 +248,7 @@ final class Divi {
 			return $content;
 		}
 		
+		\remove_filter( 'embed_privacy_overlay_embed_html', [ self::class, 'sanitize_embed_html' ], \PHP_INT_MAX );
 		\remove_filter( 'embed_privacy_template_markup', [ self::class, 'register_overlay_markup' ], \PHP_INT_MAX );
 		\remove_filter( 'pre_kses', [ self::class, 'protect_overlay_markup' ], \PHP_INT_MAX );
 		
@@ -256,5 +260,51 @@ final class Divi {
 		self::$overlay_placeholders = [];
 		
 		return $content;
+	}
+	
+	/**
+	 * Sanitize the HTML of an embed stored in an overlay.
+	 * 
+	 * The overlay itself is protected from wp_kses_post() and so is the embed
+	 * stored in it. Embedding elements are allowed additionally, since they are
+	 * only loaded by enabling the embed.
+	 * 
+	 * @since	1.14.3
+	 * 
+	 * @param	string	$html Embed HTML
+	 * @return	string Sanitized embed HTML
+	 */
+	public static function sanitize_embed_html( $html ) {
+		$allowed_html = \wp_kses_allowed_html( 'post' );
+		$allowed_html['embed'] = [
+			'height' => true,
+			'src' => true,
+			'title' => true,
+			'type' => true,
+			'width' => true,
+		];
+		$allowed_html['iframe'] = [
+			'allow' => true,
+			'allowfullscreen' => true,
+			'class' => true,
+			'frameborder' => true,
+			'height' => true,
+			'id' => true,
+			'loading' => true,
+			'name' => true,
+			'referrerpolicy' => true,
+			'sandbox' => true,
+			'src' => true,
+			'style' => true,
+			'title' => true,
+			'width' => true,
+		];
+		
+		// placeholders must not end up inside the script of another overlay
+		\remove_filter( 'pre_kses', [ self::class, 'protect_overlay_markup' ], \PHP_INT_MAX );
+		$html = \wp_kses( \strtr( $html, self::$overlay_placeholders ), $allowed_html );
+		\add_filter( 'pre_kses', [ self::class, 'protect_overlay_markup' ], \PHP_INT_MAX );
+		
+		return $html;
 	}
 }

@@ -338,6 +338,33 @@ final class ReplacementTest extends MockeryTestCase
         $this->assertStringNotContainsString($element, $output);
     }
 
+    #[DataProvider('embedProvider')]
+    public function testStoredEmbedHtmlIsFilterable(string $embed): void
+    {
+        $this->stubYouTubeProvider();
+        expectApplied('embed_privacy_overlay_embed_html')
+            ->once()
+            ->with($embed, \Mockery::type(Provider::class), \Mockery::type('array'))
+            ->andReturn('<b>filtered</b>');
+
+        $output = (new Replacement('<p>a</p>' . $embed . '<p>b</p>'))->get();
+
+        $this->assertStringContainsString('&lt;b&gt;filtered', $output);
+        $this->assertStringStartsWith('<p>a</p>', $output);
+        $this->assertStringEndsWith('<p>b</p>', $output);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function embedProvider(): array
+    {
+        return [
+            'element' => ['<iframe src="https://www.youtube.com/x"></iframe>'],
+            'fallback' => ['<div title="https://www.youtube.com/x">text</div>'],
+        ];
+    }
+
     public function testFallbackReplacesMatchIncludingWholeScript(): void
     {
         $this->stubYouTubeProvider();

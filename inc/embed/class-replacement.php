@@ -98,6 +98,28 @@ final class Replacement {
 	}
 	
 	/**
+	 * Get the HTML of an embed found in the content to store in its overlay.
+	 * 
+	 * @since	1.14.3
+	 * 
+	 * @param	string	$html Embed HTML
+	 * @param	array	$attributes Embed attributes
+	 * @return	string Filtered embed HTML
+	 */
+	private function get_embed_html( $html, array $attributes ) {
+		/**
+		 * Filter the HTML of an embed found in the content before it is stored in its overlay.
+		 * 
+		 * @since	1.14.3
+		 * 
+		 * @param	string									$html Embed HTML
+		 * @param	\epiphyt\Embed_privacy\embed\Provider	$provider Provider object
+		 * @param	mixed[]									$attributes Current attributes
+		 */
+		return (string) \apply_filters( 'embed_privacy_overlay_embed_html', $html, $this->provider, $attributes );
+	}
+	
+	/**
 	 * Get the (base) host of the current site.
 	 * If WordPress is installed on a sub domain, the base domain is returned.
 	 * 
@@ -383,7 +405,7 @@ final class Replacement {
 			$attributes['height'] = $element->hasAttribute( 'height' ) ? $element->getAttribute( 'height' ) : 0;
 			$attributes['width'] = $element->hasAttribute( 'width' ) ? $element->getAttribute( 'width' ) : 0;
 			
-			$overlay = Template::get( $this->provider, $item['html'], $attributes );
+			$overlay = Template::get( $this->provider, $this->get_embed_html( $item['html'], $attributes ), $attributes );
 			
 			if ( \str_contains( $overlay, 'embed-privacy-container' ) ) {
 				$replacements[] = [
@@ -489,7 +511,7 @@ final class Replacement {
 					$replacements[] = [
 						'html' => $matched_content,
 						'offset' => $match['offset'],
-						'replace' => Template::get( $this->provider, $matched_content, $attributes ),
+						'replace' => Template::get( $this->provider, $this->get_embed_html( $matched_content, $attributes ), $attributes ),
 					];
 				}
 			}
