@@ -2,7 +2,7 @@
 Contributors: epiphyt, kittmedia, krafit
 Tags: oembed, privacy, gutenberg, iframes, performance
 Requires at least: 5.9
-Stable tag: 1.14.2
+Stable tag: 1.14.3
 Tested up to: 7.2
 Requires PHP: 5.6
 License: GPL2
@@ -181,7 +181,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 == Changelog ==
 
 = 1.14.3 =
-* Security: Square brackets in stored embeds can no longer be combined to a shortcode, which allowed injecting scripts
+* Security: Square brackets in stored embeds can no longer be combined to a shortcode, which allowed injecting scripts ([CVE-2026-159744](https://www.cve.org/CVERecord?id=CVE-2026-159744))
 * Security: Embeds in Divi dynamic content are now sanitized before they are stored in an overlay
 * Security: Shortcodes in embed titles and local ActivityPub and X posts are no longer executed
 * Security: The `post_id` attribute of Enfold videos is ignored, since it allowed disabling the overlay
